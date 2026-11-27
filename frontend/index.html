@@ -1527,8 +1527,8 @@ function renderResumen() {
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
           <div style="background:var(--bg);border-radius:6px;padding:6px 8px;border:1px solid var(--border)">
-            <div style="font-size:10px;color:var(--fg2)">Pedidos</div>
-            <div style="font-size:18px;font-weight:800;color:var(--fg)">${s.pedidos || 0}</div>
+            <div style="font-size:10px;color:var(--fg2)">Entregados</div>
+            <div style="font-size:18px;font-weight:800;color:var(--fg)">${s.entregadas || 0}</div>
           </div>
           <div style="background:var(--bg);border-radius:6px;padding:6px 8px;border:1px solid var(--border)">
             <div style="font-size:10px;color:var(--fg2)">A tiempo</div>
@@ -1537,6 +1537,10 @@ function renderResumen() {
           <div style="background:var(--bg);border-radius:6px;padding:6px 8px;border:1px solid var(--border)">
             <div style="font-size:10px;color:var(--fg2)">Entregas tarde</div>
             ${(() => { const tarde = Math.max(0, (s.entregadas||0) - (stats[c.clave]?.a_tiempo||0)); return `<div style="font-size:18px;font-weight:800;color:${tarde>0?'#EF4444':'var(--fg)'}">${tarde}</div>`; })()}
+          </div>
+          <div style="background:var(--bg);border-radius:6px;padding:6px 8px;border:1px solid var(--border);border-left:3px solid #F59E0B">
+            <div style="font-size:10px;color:var(--fg2)">Pendientes</div>
+            <div style="font-size:18px;font-weight:800;color:${(s.pendientes||0)>0?'#D97706':'var(--fg)'}">${s.pendientes || 0}</div>
           </div>
           <div style="background:var(--bg);border-radius:6px;padding:6px 8px;border:1px solid var(--border);grid-column:1/-1">
             <div style="font-size:10px;color:var(--fg2)">Peso entregado</div>
@@ -1864,8 +1868,9 @@ function renderMiPanel() {
         return acc - 2000;
       }, 0);
       return `<div class="kpi-grid">
-      <div class="kpi accent"><div class="kpi-label">Pedidos</div><div class="kpi-value">${s.pedidos || 0}</div></div>
+      <div class="kpi accent"><div class="kpi-label">Entregados</div><div class="kpi-value">${s.entregadas || 0}</div></div>
       <div class="kpi ok"><div class="kpi-label">A Tiempo</div><div class="kpi-value">${s.a_tiempo !== undefined ? s.a_tiempo + '%' : '—'}</div></div>
+      <div class="kpi warn"><div class="kpi-label">Pendientes</div><div class="kpi-value">${s.pendientes || 0}</div></div>
       <div class="kpi"><div class="kpi-label">H24</div><div class="kpi-value">${s.h24 || 0}</div></div>
       <div class="kpi ${(s.bono_c||0) >= 0 ? 'ok' : 'danger'}">
         <div class="kpi-label">Bono Conductor</div>
