@@ -1780,7 +1780,7 @@ function renderEquipo() {
       <div class="table-scroller">
         <table id="equipo-table">
           <thead><tr>
-            <th>Conductor</th><th>Placa</th><th>Pedidos</th><th>A Tiempo</th>
+            <th>Conductor</th><th>Placa</th><th>Entregados</th><th>A Tiempo</th>
             <th>H24</th><th>Bono C.</th><th>Bono A.</th>
           </tr></thead>
           <tbody id="equipo-tbody"></tbody>
@@ -1815,7 +1815,7 @@ function renderEquipoRows(rows) {
         <strong>${c.nombre || c.clave}</strong>
       </span></td>
       <td><code style="background:var(--bg);padding:2px 6px;border-radius:4px;font-size:12px">${c.placa || '—'}</code></td>
-      <td>${s.pedidos || 0}</td>
+      <td>${s.entregadas || 0}</td>
       <td>${s.a_tiempo !== undefined ? s.a_tiempo + '%' : '—'}</td>
       <td>${s.h24 || 0}</td>
       <td class="${(s.bono_c||0) > 0 ? 'cond-'+c.clave : ''}" style="font-weight:600">${fmtCurrency(s.bono_c||0)}</td>
@@ -2249,6 +2249,7 @@ async function miPanelChangeMes(mes) {
 function renderAyudante() {
   const el = document.getElementById('page-ayudante');
   const cond = conductores.find(c => c.clave === session.cond_key) || {};
+  const condStats = getCondStats(session.cond_key);
   const myFacts = facturas.filter(f => f.cond_key === session.cond_key);
   const color = COND_COLORS[session.cond_key] || '#2563EB';
 
@@ -2269,8 +2270,8 @@ function renderAyudante() {
       </div>
     </div>
     <div class="kpi-grid">
-      <div class="kpi accent"><div class="kpi-label">Pedidos del conductor</div><div class="kpi-value">${cond.pedidos || 0}</div></div>
-      <div class="kpi ok"><div class="kpi-label">A tiempo</div><div class="kpi-value">${cond.a_tiempo !== undefined ? cond.a_tiempo + '%' : '—'}</div></div>
+      <div class="kpi accent"><div class="kpi-label">Entregados del conductor</div><div class="kpi-value">${condStats.entregadas || 0}</div></div>
+      <div class="kpi ok"><div class="kpi-label">A tiempo</div><div class="kpi-value">${condStats.a_tiempo !== undefined ? condStats.a_tiempo + '%' : '—'}</div></div>
       <div class="kpi ${bonoAyudante >= 0 ? 'ok' : 'danger'}">
         <div class="kpi-label">Mi Bono (50%)</div>
         <div class="kpi-value">${fmtCurrency(bonoAyudante)}</div>
