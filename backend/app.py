@@ -147,17 +147,29 @@ def get_stats():
 
     conn = db.get_db()
 
-    # Esquema de bono en SQL (días → valor)
+    # Esquema de bono en SQL (días hábiles → valor)
+    # Virtuales (bodega 50-70): a tiempo = 8 días hábiles
+    # Regulares: a tiempo = 5 días hábiles
+    # Castigos: -2.000 / -4.000 / -8.000
     bono_sql = """
         CASE
             WHEN es_mt = 1 OR fec_entr IS NULL THEN 0
+            -- Bodegas virtuales (50–70): margen de 8 días hábiles
+            WHEN bodega BETWEEN 50 AND 70 AND dif_dias <= 0  THEN  6000
+            WHEN bodega BETWEEN 50 AND 70 AND dif_dias <= 1  THEN  6000
+            WHEN bodega BETWEEN 50 AND 70 AND dif_dias <= 2  THEN  5000
+            WHEN bodega BETWEEN 50 AND 70 AND dif_dias <= 8  THEN  4000
+            WHEN bodega BETWEEN 50 AND 70 AND dif_dias <= 15 THEN  -2000
+            WHEN bodega BETWEEN 50 AND 70 AND dif_dias <= 25 THEN  -4000
+            WHEN bodega BETWEEN 50 AND 70                    THEN  -8000
+            -- Bodegas regulares: margen de 5 días hábiles
             WHEN dif_dias <= 0  THEN  6000
             WHEN dif_dias <= 1  THEN  6000
             WHEN dif_dias <= 2  THEN  5000
             WHEN dif_dias <= 5  THEN  4000
-            WHEN dif_dias <= 10 THEN  -400
-            WHEN dif_dias <= 20 THEN  -800
-            ELSE -2000
+            WHEN dif_dias <= 10 THEN  -2000
+            WHEN dif_dias <= 20 THEN  -4000
+            ELSE -8000
         END
     """
 
@@ -180,7 +192,10 @@ def get_stats():
             SUM(CASE WHEN es_mt = 1 THEN 1 ELSE 0 END) AS notas_traslado,
             SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 THEN 1 ELSE 0 END) AS entregadas,
             SUM(CASE WHEN fec_entr IS NULL AND es_mt = 0 THEN 1 ELSE 0 END) AS pendientes,
-            SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 AND dif_dias <= 5 THEN 1 ELSE 0 END) AS a_tiempo,
+            SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0
+                      AND ((bodega BETWEEN 50 AND 70 AND dif_dias <= 8)
+                           OR (NOT (bodega BETWEEN 50 AND 70) AND dif_dias <= 5))
+                 THEN 1 ELSE 0 END) AS a_tiempo,
             SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 AND dif_dias <= 1 THEN 1 ELSE 0 END) AS h24,
             SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 AND dif_dias <= 2 THEN 1 ELSE 0 END) AS d2,
             SUM(CASE WHEN es_mt = 0 THEN COALESCE(peso, 0) ELSE 0 END) AS peso_total,
