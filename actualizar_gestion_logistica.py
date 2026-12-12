@@ -127,7 +127,7 @@ def get_connection():
 
 
 def leer_facturas(fecha_ini: str, fecha_fin: str) -> pd.DataFrame:
-    log.info("Conectando a SQL Server: %s / %s", SQL_SERVER, SQL_DB)
+    log.info("Conectando a SQL Server...")
     conn = get_connection()
     try:
         df = pd.read_sql(QUERY, conn, params=(fecha_ini, fecha_fin))
