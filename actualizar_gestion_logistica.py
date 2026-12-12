@@ -128,8 +128,6 @@ def get_connection():
 
 # ─── SYNC TRACKET → doc_cumplidos_docuware ───────────────────────────────────
 SQL_SYNC_TRACKET = """
-DECLARE @desde datetime2 = ?;
-
 WITH entregas AS (
     SELECT  o.externalType,
             o.externalNumber,
@@ -143,8 +141,8 @@ WITH entregas AS (
     FROM    tracket.dbo.Driver  d
     JOIN    tracket.dbo.Route   r ON d.id = r.driverId
     JOIN    tracket.dbo.[Order] o ON r.externalDispatchId = o.externalDispatchId
-    WHERE   o.status  = N'DELIVERED'
-      AND   o.updatedAt >= @desde
+    WHERE   o.status   = N'DELIVERED'
+      AND   o.updatedAt >= ?
 )
 INSERT INTO dbo.doc_cumplidos_docuware
         (Tipo_Factura, Numero_Factura, fecha_asignacion, fecha_entrega, conductor, placa)
