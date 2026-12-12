@@ -127,10 +127,16 @@ def get_connection():
 
 
 def leer_facturas(fecha_ini: str, fecha_fin: str) -> pd.DataFrame:
+    from datetime import datetime as dt
     log.info("Conectando a SQL Server...")
     conn = get_connection()
     try:
-        df = pd.read_sql(QUERY, conn, params=(fecha_ini, fecha_fin))
+        cursor = conn.cursor()
+        ini = dt.strptime(fecha_ini, "%Y-%m-%d")
+        fin = dt.strptime(fecha_fin, "%Y-%m-%d")
+        cursor.execute(QUERY, (ini, fin))
+        cols = [c[0] for c in cursor.description]
+        df   = pd.DataFrame.from_records(cursor.fetchall(), columns=cols)
     finally:
         conn.close()
     log.info("SQL Server devolvió %d filas (rango %s → %s).", len(df), fecha_ini, fecha_fin)
