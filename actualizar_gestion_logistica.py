@@ -126,6 +126,56 @@ def get_connection():
     return pyodbc.connect(SQL_CONN, timeout=30)
 
 
+# ─── SYNC TRACKET → doc_cumplidos_docuware ───────────────────────────────────
+SQL_SYNC_TRACKET = """
+DECLARE @desde datetime2 = ?;
+
+WITH entregas AS (
+    SELECT  o.externalType,
+            o.externalNumber,
+            o.scheduledDate,
+            o.updatedAt,
+            d.name,
+            ROW_NUMBER() OVER (
+                PARTITION BY o.externalType, o.externalNumber
+                ORDER BY r.endAt DESC
+            ) AS rn
+    FROM    tracket.dbo.Driver  d
+    JOIN    tracket.dbo.Route   r ON d.id = r.driverId
+    JOIN    tracket.dbo.[Order] o ON r.externalDispatchId = o.externalDispatchId
+    WHERE   o.status  = N'DELIVERED'
+      AND   o.updatedAt >= @desde
+)
+INSERT INTO dbo.doc_cumplidos_docuware
+        (Tipo_Factura, Numero_Factura, fecha_asignacion, fecha_entrega, conductor, placa)
+SELECT  e.externalType, e.externalNumber, e.scheduledDate, e.updatedAt, e.name, 'TRACKET'
+FROM    entregas e
+WHERE   e.rn = 1
+  AND   NOT EXISTS (
+            SELECT 1
+            FROM   dbo.doc_cumplidos_docuware c
+            WHERE  c.Tipo_Factura   = e.externalType   COLLATE DATABASE_DEFAULT
+              AND  c.Numero_Factura = e.externalNumber COLLATE DATABASE_DEFAULT
+        );
+"""
+
+
+def sincronizar_tracket(fecha_ini: str) -> int:
+    from datetime import datetime as dt
+    desde = dt.strptime(fecha_ini, "%Y-%m-%d")
+    log.info("Sincronizando Tracket → doc_cumplidos_docuware desde %s...", fecha_ini)
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(SQL_SYNC_TRACKET, (desde,))
+        insertados = cursor.rowcount
+        conn.commit()
+    finally:
+        conn.close()
+    log.info("Tracket sync OK — %d registros insertados en doc_cumplidos_docuware.", insertados)
+    return insertados
+
+
 def leer_facturas(fecha_ini: str, fecha_fin: str) -> pd.DataFrame:
     from datetime import datetime as dt
     log.info("Conectando a SQL Server...")
@@ -225,6 +275,9 @@ def main():
 
     tmp = None
     try:
+        insertados = sincronizar_tracket(fecha_ini)
+        print(f"  ✓ Tracket sync: {insertados} nuevos registros en doc_cumplidos_docuware")
+
         df      = leer_facturas(fecha_ini, fecha_fin)
         token   = obtener_token()
         tmp     = df_a_excel_tmp(df)
