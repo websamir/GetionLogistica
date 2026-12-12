@@ -16,16 +16,9 @@ Uso:
 Requisitos (instalar una sola vez):
     pip install pyodbc pandas openpyxl requests
 
-Variables de entorno (configurar una sola vez con setx):
-    GL_USUARIO   usuario API (default: admin)
-    GL_CLAVE     clave API   (default: admin2026)
-    GL_API_URL   URL base    (default: https://getionlogistica.onrender.com)
-    SQL_SERVER   nombre o IP del servidor SQL Server
-    SQL_DB       nombre de la base de datos
-    SQL_USER     usuario SQL (vacío = Windows Auth)
-    SQL_PASS     clave SQL   (vacío = Windows Auth)
+Configuración: editar las constantes SQL_CONN, GL_USUARIO y GL_CLAVE
+al inicio del archivo antes de ejecutar.
 """
-import os
 import sys
 import logging
 import tempfile
@@ -40,14 +33,16 @@ import requests
 
 # ─── CONFIGURACIÓN ───────────────────────────────────────────────────────────
 CARPETA    = Path(r"C:\Automatizaciones\gestion_logistica")
-URL_BASE   = os.environ.get("GL_API_URL",  "https://getionlogistica.onrender.com")
-GL_USUARIO = os.environ.get("GL_USUARIO",  "admin")
-GL_CLAVE   = os.environ.get("GL_CLAVE",    "admin2026")
+URL_BASE   = "https://getionlogistica.onrender.com"
+GL_USUARIO = "admin"
+GL_CLAVE   = "admin2026"
 
-SQL_SERVER = os.environ.get("SQL_SERVER", "")
-SQL_DB     = os.environ.get("SQL_DB",     "")
-SQL_USER   = os.environ.get("SQL_USER",   "")   # vacío = Windows Auth
-SQL_PASS   = os.environ.get("SQL_PASS",   "")
+# Conexión SQL Server (igual que sync_ventas.py — Windows Auth)
+SQL_CONN = (
+    "DRIVER={ODBC Driver 17 for SQL Server};"
+    "SERVER=datos\\bdinvesakk1;DATABASE=INVESAKK;"
+    "Trusted_Connection=yes;"
+)
 
 HORA_INICIO = 7     # 7 AM inclusive
 HORA_FIN    = 20    # 8 PM exclusive
@@ -128,26 +123,7 @@ ORDER BY conductores_sakk.nombre, documentos.fecha_hora
 
 # ─── CONEXIÓN SQL SERVER ──────────────────────────────────────────────────────
 def get_connection():
-    if not SQL_SERVER or not SQL_DB:
-        raise RuntimeError(
-            "SQL_SERVER y SQL_DB deben estar configurados como variables de entorno.\n"
-            "Ejemplo:  setx SQL_SERVER \"192.168.1.10\"  y  setx SQL_DB \"SAKK\""
-        )
-    if SQL_USER:
-        cs = (
-            f"DRIVER={{ODBC Driver 17 for SQL Server}};"
-            f"SERVER={SQL_SERVER};DATABASE={SQL_DB};"
-            f"UID={SQL_USER};PWD={SQL_PASS};"
-            f"TrustServerCertificate=yes;"
-        )
-    else:
-        cs = (
-            f"DRIVER={{ODBC Driver 17 for SQL Server}};"
-            f"SERVER={SQL_SERVER};DATABASE={SQL_DB};"
-            f"Trusted_Connection=yes;"
-            f"TrustServerCertificate=yes;"
-        )
-    return pyodbc.connect(cs, timeout=30)
+    return pyodbc.connect(SQL_CONN, timeout=30)
 
 
 def leer_facturas(fecha_ini: str, fecha_fin: str) -> pd.DataFrame:
