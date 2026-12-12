@@ -147,18 +147,27 @@ def leer_facturas(fecha_ini: str, fecha_fin: str) -> pd.DataFrame:
 
 # ─── HELPERS API ──────────────────────────────────────────────────────────────
 def obtener_token() -> str:
-    r = requests.post(
-        f"{URL_BASE}/api/auth/login",
-        json={"usuario": GL_USUARIO, "password": GL_CLAVE},
-        timeout=20,
-    )
-    if r.status_code != 200:
-        raise RuntimeError(f"Login fallido ({r.status_code}): {r.text}")
-    token = r.json().get("token")
-    if not token:
-        raise RuntimeError(f"Respuesta de login sin token: {r.text}")
-    log.info("Token API obtenido OK.")
-    return token
+    import time
+    for intento in range(1, 4):
+        try:
+            log.info("Login API (intento %d/3)...", intento)
+            r = requests.post(
+                f"{URL_BASE}/api/auth/login",
+                json={"usuario": GL_USUARIO, "password": GL_CLAVE},
+                timeout=90,
+            )
+            if r.status_code != 200:
+                raise RuntimeError(f"Login fallido ({r.status_code}): {r.text}")
+            token = r.json().get("token")
+            if not token:
+                raise RuntimeError(f"Respuesta de login sin token: {r.text}")
+            log.info("Token API obtenido OK.")
+            return token
+        except requests.exceptions.Timeout:
+            if intento == 3:
+                raise RuntimeError("API no respondió después de 3 intentos (90s c/u). Render puede estar iniciando.")
+            log.warning("Timeout en login, reintentando en 15s...")
+            time.sleep(15)
 
 
 def df_a_excel_tmp(df: pd.DataFrame) -> Path:
