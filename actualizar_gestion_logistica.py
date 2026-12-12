@@ -279,8 +279,12 @@ def main():
 
     tmp = None
     try:
-        insertados = sincronizar_tracket(fecha_ini)
-        print(f"  ✓ Tracket sync: {insertados} nuevos registros en doc_cumplidos_docuware")
+        try:
+            insertados = sincronizar_tracket(fecha_ini)
+            print(f"  ✓ Tracket sync: {insertados} nuevos registros en doc_cumplidos_docuware")
+        except Exception as e_tracket:
+            log.warning("Tracket sync omitido (sin permisos o error): %s", e_tracket)
+            print(f"  ⚠ Tracket sync omitido: {e_tracket}")
 
         df      = leer_facturas(fecha_ini, fecha_fin)
         token   = obtener_token()
