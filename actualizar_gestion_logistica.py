@@ -161,10 +161,16 @@ WHERE   e.rn = 1
 def sincronizar_tracket(fecha_ini: str) -> int:
     from datetime import datetime as dt
     desde = dt.strptime(fecha_ini, "%Y-%m-%d")
-    log.info("Sincronizando Tracket → doc_cumplidos_docuware desde %s...", fecha_ini)
     conn = get_connection()
     try:
         cursor = conn.cursor()
+
+        log.info("Ejecutando usp_sync_cumplidos_tracket...")
+        cursor.execute("EXEC dbo.usp_sync_cumplidos_tracket;")
+        conn.commit()
+        log.info("usp_sync_cumplidos_tracket completado.")
+
+        log.info("Insertando entregas Tracket → doc_cumplidos_docuware desde %s...", fecha_ini)
         cursor.execute(SQL_SYNC_TRACKET, (desde,))
         insertados = cursor.rowcount
         conn.commit()
