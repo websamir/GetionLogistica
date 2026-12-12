@@ -666,16 +666,16 @@ function getDias(f) {
   return Math.round((d2 - d1) / 86400000);
 }
 
-function calcBono(dh, esMT, esVirtual = false) {
+function calcBono(dh, esMT) {
   if (esMT || esMT === null) return 0;
   if (dh === null || dh === undefined) return 0;
   if (dh <= 0) return 6000;
   if (dh <= 1) return 6000;
   if (dh <= 2) return 5000;
-  if (dh <= (esVirtual ? 8 : 5)) return 4000;
-  if (dh <= 10) return -2000;
-  if (dh <= 20) return -4000;
-  return -8000;
+  if (dh <= 5) return 4000;
+  if (dh <= 10) return -400;
+  if (dh <= 20) return -800;
+  return -2000;
 }
 
 function tipoEsMT(tipo) {
@@ -1510,7 +1510,7 @@ function renderResumen() {
     const myFacts = facturas.filter(f => f.cond_key === c.clave);
     const vFacts = myFacts.filter(f => isVirtualBodega(f.bodega) && !tipoEsMT(f.tipo));
     const vEnt   = vFacts.filter(f => f.fec_entr).length;
-    const vTarde = vFacts.filter(f => { const d = getDias(f); return f.fec_entr && d !== null && d > 8; }).length;
+    const vTarde = vFacts.filter(f => { const d = getDias(f); return f.fec_entr && d !== null && d > 5; }).length;
     const vATiempo = vEnt - vTarde;
     const vPend  = vFacts.filter(f => !f.fec_entr).length;
     return `
@@ -1676,7 +1676,7 @@ function renderStackChartEl(facts, el, mini = false) {
   });
 
   // Castigo real por días exactos (igual que calcBono)
-  const bonoRealCond = facts.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo), isVirtualBodega(f.bodega)), 0);
+  const bonoRealCond = facts.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
   const bonoRealAyud = bonoRealCond / 2;
 
   const total = Object.values(cats).reduce((a, b) => a + b, 0) || 1;
@@ -2155,8 +2155,8 @@ function getMiPanelRows() {
   rows.sort((a, b) => {
     if (srt === 'fecha_asc') return (a.fec_fact||'').localeCompare(b.fec_fact||'');
     if (srt === 'fecha_desc') return (b.fec_fact||'').localeCompare(a.fec_fact||'');
-    const ba = calcBono(getDias(a), tipoEsMT(a.tipo), isVirtualBodega(a.bodega));
-    const bb = calcBono(getDias(b), tipoEsMT(b.tipo), isVirtualBodega(b.bodega));
+    const ba = calcBono(getDias(a), tipoEsMT(a.tipo));
+    const bb = calcBono(getDias(b), tipoEsMT(b.tipo));
     return srt === 'bono_desc' ? bb - ba : ba - bb;
   });
   return rows;
@@ -2177,7 +2177,7 @@ function renderMiPanelSummary(rows) {
   const tarde   = rows.filter(f => { const d = getDias(f); return d !== null && d > 5  && !tipoEsMT(f.tipo) && f.fec_entr; }).length;
   const pend    = rows.filter(f => !f.fec_entr && !tipoEsMT(f.tipo)).length;
   const nts     = rows.filter(f => tipoEsMT(f.tipo)).length;
-  const bonoNeto = rows.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo), isVirtualBodega(f.bodega)), 0);
+  const bonoNeto = rows.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
   el.innerHTML = `
     <div class="summary-boxes">
       <div class="sum-box"><div class="sum-label">Total</div><div class="sum-value">${total}</div></div>
@@ -2200,7 +2200,7 @@ function renderMiPanelTable(rows) {
   tbody.innerHTML = slice.map(f => {
     const dias = getDias(f);
     const esMT = tipoEsMT(f.tipo);
-    const bono = calcBono(dias, esMT, isVirtualBodega(f.bodega));
+    const bono = calcBono(dias, esMT);
     const bonoCls = bono > 0 ? 'chip-ok' : bono < 0 ? 'chip-danger' : 'chip-neutral';
     let estadoChip = '';
     if (!f.fec_entr) estadoChip = `<span class="chip chip-warn">Pendiente</span>`;
@@ -2254,7 +2254,7 @@ function renderAyudante() {
   const color = COND_COLORS[session.cond_key] || '#2563EB';
 
   // Ayudante gets 50% of bono
-  const bonoAyudante = myFacts.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo), isVirtualBodega(f.bodega)), 0) * 0.5;
+  const bonoAyudante = myFacts.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0) * 0.5;
 
   el.innerHTML = `
     <div class="profile-card">
@@ -2449,7 +2449,7 @@ function renderJfTable(rows) {
   tbody.innerHTML = slice.map(f => {
     const dias  = getDias(f);
     const esMT  = tipoEsMT(f.tipo);
-    const bono  = calcBono(dias, esMT, isVirtualBodega(f.bodega));
+    const bono  = calcBono(dias, esMT);
     const color = COND_COLORS[f.cond_key] || '#64748B';
     const bonoCls = bono > 0 ? 'chip-ok' : bono < 0 ? 'chip-danger' : 'chip-neutral';
     const cat   = getCategoria(dias, esMT, f.fec_entr);
@@ -2489,7 +2489,7 @@ function renderJfTable(rows) {
     ];
     const summary = CATS.map(c => {
       const subset = rows.filter(f => { const d = getDias(f); const mt = tipoEsMT(f.tipo); return c.test(d, mt, f.fec_entr); });
-      const bonoSum = subset.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo), isVirtualBodega(f.bodega)), 0);
+      const bonoSum = subset.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
       return { ...c, count: subset.length, bono: bonoSum };
     });
 
@@ -2557,11 +2557,11 @@ function renderJfTable(rows) {
               return condKeys.map(ck => {
                 const cRows = rows.filter(f => f.cond_key === ck);
                 const cNombre = conductores.find(c => c.clave === ck)?.nombre || ck;
-                const cBono = cRows.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo), isVirtualBodega(f.bodega)), 0);
+                const cBono = cRows.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
                 const cColor = COND_COLORS[ck] || 'var(--accent)';
                 const catRows = CATS.map(cat => {
                   const sub = cRows.filter(f => { const d = getDias(f); const mt = tipoEsMT(f.tipo); return cat.test(d, mt, f.fec_entr); });
-                  const catBono = sub.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo), isVirtualBodega(f.bodega)), 0);
+                  const catBono = sub.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
                   return sub.length > 0 ? `<tr style="${rowStyle}">
                     <td style="padding:5px 14px;padding-left:40px;color:var(--fg2)">${cat.label}</td>
                     <td style="padding:5px 14px;color:var(--fg2);font-size:11px">${cat.key==='d0'?'≤0d':cat.key==='d1'?'1d':cat.key==='d2'?'2d':cat.key==='d5'?'3-5d':cat.key==='dl'?'6-10d':cat.key==='dm'?'11-20d':cat.key==='da'?'>20d':'—'}</td>
@@ -2863,7 +2863,7 @@ function exportarFacturasExcel() {
   const data = rows.map(f => {
     const dias = getDias(f);
     const esMT = tipoEsMT(f.tipo);
-    const bono = calcBono(dias, esMT, isVirtualBodega(f.bodega));
+    const bono = calcBono(dias, esMT);
     const cat  = getCategoria(dias, esMT, f.fec_entr);
     return {
       'Conductor':    f.cond_key || '',
@@ -2899,10 +2899,10 @@ function exportarFacturasExcel() {
   ];
   const desglose = CATS.map(c => {
     const subset = rows.filter(f => { const d = getDias(f); return c.test(d, tipoEsMT(f.tipo), f.fec_entr); });
-    const subtotal = subset.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo), isVirtualBodega(f.bodega)), 0);
+    const subtotal = subset.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
     return { 'Categoría': c.label, 'Bono unitario': c.unit, 'Facturas': subset.length, 'Subtotal bono': subtotal };
   }).filter(c => c['Facturas'] > 0);
-  desglose.push({ 'Categoría': 'TOTAL', 'Bono unitario': '', 'Facturas': rows.length, 'Subtotal bono': rows.reduce((s,f) => s + calcBono(getDias(f), tipoEsMT(f.tipo), isVirtualBodega(f.bodega)), 0) });
+  desglose.push({ 'Categoría': 'TOTAL', 'Bono unitario': '', 'Facturas': rows.length, 'Subtotal bono': rows.reduce((s,f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0) });
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Facturas');
