@@ -1655,9 +1655,9 @@ function renderStackChartEl(facts, el, mini = false) {
     { key: 'D1',   label: '1 día',           desc: '≤ 1 día',      color: '#10B981', vc:  6000, va:  3000 },
     { key: 'D2',   label: '2 días',          desc: '≤ 2 días',     color: '#34D399', vc:  5000, va:  2500 },
     { key: 'D5',   label: 'Hasta 5 días',    desc: '3 – 5 días',   color: '#FCD34D', vc:  4000, va:  2000 },
-    { key: 'T10',  label: 'Demora leve',     desc: '5 – 10 días',  color: '#FB923C', vc:  -400, va:  -200 },
-    { key: 'T20',  label: 'Demora media',    desc: '10 – 20 días', color: '#F97316', vc:  -800, va:  -400 },
-    { key: 'T30',  label: 'Demora alta',     desc: '20 – 30 días', color: '#EF4444', vc: -2000, va: -1000 },
+    { key: 'T10',  label: 'Demora leve',     desc: '5 – 10 días',  color: '#FB923C', vc: -2000, va: -1000 },
+    { key: 'T20',  label: 'Demora media',    desc: '10 – 20 días', color: '#F97316', vc: -4000, va: -2000 },
+    { key: 'T30',  label: 'Demora alta',     desc: '20 – 30 días', color: '#EF4444', vc: -8000, va: -4000 },
     { key: 'MT',   label: 'Nota traslado',   desc: 'Sin bono/castigo', color: '#94A3B8', vc: 0, va: 0 },
   ];
 
@@ -2747,9 +2747,9 @@ async function exportarConsolidadoExcel() {
     { label:'1 día',                 test:(dv,fe)=>fe&&dv>0&&dv<=1,      unit:6000  },
     { label:'2 días',                test:(dv,fe)=>fe&&dv>1&&dv<=2,      unit:5000  },
     { label:'3 – 5 días',            test:(dv,fe)=>fe&&dv>2&&dv<=5,      unit:4000  },
-    { label:'Demora leve (6–10d)',   test:(dv,fe)=>fe&&dv>5&&dv<=10,     unit:-400  },
-    { label:'Demora media (11–20d)', test:(dv,fe)=>fe&&dv>10&&dv<=20,    unit:-800  },
-    { label:'Demora alta (>20d)',    test:(dv,fe)=>fe&&dv>20,             unit:-2000 },
+    { label:'Demora leve (6–10d)',   test:(dv,fe)=>fe&&dv>5&&dv<=10,     unit:-2000 },
+    { label:'Demora media (11–20d)', test:(dv,fe)=>fe&&dv>10&&dv<=20,    unit:-4000 },
+    { label:'Demora alta (>20d)',    test:(dv,fe)=>fe&&dv>20,             unit:-8000 },
     { label:'Pendientes',            test:(dv,fe)=>!fe,                   unit:null  },
   ];
   secHead('1b. COMISIONES POR ENTREGA — DETALLE POR CONDUCTOR');
@@ -2891,9 +2891,9 @@ function exportarFacturasExcel() {
     { label: '1 día',             test: (d,mt,fe) => fe && !mt && d === 1,            unit:  6000 },
     { label: '2 días',            test: (d,mt,fe) => fe && !mt && d === 2,            unit:  5000 },
     { label: '3 – 5 días',        test: (d,mt,fe) => fe && !mt && d >= 3 && d <= 5,   unit:  4000 },
-    { label: 'Demora leve 6–10d', test: (d,mt,fe) => fe && !mt && d >= 6 && d <= 10,  unit:  -400 },
-    { label: 'Demora media 11–20d',test: (d,mt,fe) => fe && !mt && d >= 11 && d <= 20, unit:  -800 },
-    { label: 'Demora alta >20d',  test: (d,mt,fe) => fe && !mt && d > 20,             unit: -2000 },
+    { label: 'Demora leve 6–10d', test: (d,mt,fe) => fe && !mt && d >= 6 && d <= 10,  unit: -2000 },
+    { label: 'Demora media 11–20d',test: (d,mt,fe) => fe && !mt && d >= 11 && d <= 20, unit: -4000 },
+    { label: 'Demora alta >20d',  test: (d,mt,fe) => fe && !mt && d > 20,             unit: -8000 },
     { label: 'NT (traslados)',    test: (d,mt,fe) => mt,                               unit:     0 },
     { label: 'Pendientes',        test: (d,mt,fe) => !fe && !mt,                       unit:     0 },
   ];
