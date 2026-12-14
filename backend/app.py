@@ -155,9 +155,9 @@ def get_stats():
             WHEN dif_dias <= 1  THEN  6000
             WHEN dif_dias <= 2  THEN  5000
             WHEN dif_dias <= 5  THEN  4000
-            WHEN dif_dias <= 10 THEN  -400
-            WHEN dif_dias <= 20 THEN  -800
-            ELSE -2000
+            WHEN dif_dias <= 10 THEN  -2000
+            WHEN dif_dias <= 20 THEN  -4000
+            ELSE -8000
         END
     """
 

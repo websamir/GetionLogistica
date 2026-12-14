@@ -673,9 +673,9 @@ function calcBono(dh, esMT) {
   if (dh <= 1) return 6000;
   if (dh <= 2) return 5000;
   if (dh <= 5) return 4000;
-  if (dh <= 10) return -400;
-  if (dh <= 20) return -800;
-  return -2000;
+  if (dh <= 10) return -2000;
+  if (dh <= 20) return -4000;
+  return -8000;
 }
 
 function tipoEsMT(tipo) {
