@@ -9,9 +9,39 @@ from flask_jwt_extended import (
     JWTManager, create_access_token, jwt_required, get_jwt_identity
 )
 from flask_cors import CORS
-from datetime import timedelta
+from datetime import timedelta, datetime, date
 
 import database as db
+
+FESTIVOS_CO = {
+    '2024-01-01','2024-01-08','2024-03-25','2024-03-28','2024-03-29',
+    '2024-05-01','2024-05-13','2024-06-03','2024-06-10','2024-07-01',
+    '2024-07-20','2024-08-07','2024-08-19','2024-10-14','2024-11-04',
+    '2024-11-11','2024-12-08','2024-12-25',
+    '2025-01-01','2025-01-06','2025-03-24','2025-04-17','2025-04-18',
+    '2025-05-01','2025-06-02','2025-06-23','2025-06-30','2025-07-07',
+    '2025-07-20','2025-08-07','2025-08-18','2025-10-13','2025-11-03',
+    '2025-11-17','2025-12-08','2025-12-25',
+    '2026-01-01','2026-01-05','2026-03-23','2026-04-02','2026-04-03',
+    '2026-05-01','2026-05-18','2026-06-08','2026-06-15','2026-06-29',
+    '2026-07-20','2026-08-07','2026-08-17','2026-10-12','2026-11-02',
+    '2026-11-16','2026-12-08','2026-12-25',
+}
+
+def _parse_date(s):
+    if not s: return None
+    try: return datetime.strptime(str(s)[:10], '%Y-%m-%d').date()
+    except: return None
+
+def calc_dias_habiles(d1, d2):
+    if not d1 or not d2: return None
+    count = 0
+    cur = d1
+    while cur < d2:
+        if cur.weekday() != 6 and cur.strftime('%Y-%m-%d') not in FESTIVOS_CO:
+            count += 1
+        cur += timedelta(days=1)
+    return count
 import excel_parser as ep
 
 # ── App ───────────────────────────────────────────────────────
@@ -270,36 +300,41 @@ def get_bodegas_virtuales():
         params = []
 
     sql = f"""
-        SELECT
-            bodega,
-            SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 THEN 1 ELSE 0 END) AS entregadas,
-            SUM(CASE WHEN fec_entr IS NULL     AND es_mt = 0 THEN 1 ELSE 0 END) AS pendientes,
-            SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 AND dif_dias > 5 THEN 1 ELSE 0 END) AS tarde,
-            COUNT(*) AS total
+        SELECT bodega, fec_fact, fec_entr, es_mt
         FROM facturas
         WHERE bodega ~ '^[0-9]+$'
           AND CAST(bodega AS INTEGER) BETWEEN 50 AND 70
           {mes_filter}
-        GROUP BY bodega
-        ORDER BY CAST(bodega AS INTEGER)
     """ if db.USING_PG else f"""
-        SELECT
-            bodega,
-            SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 THEN 1 ELSE 0 END) AS entregadas,
-            SUM(CASE WHEN fec_entr IS NULL     AND es_mt = 0 THEN 1 ELSE 0 END) AS pendientes,
-            SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 AND dif_dias > 5 THEN 1 ELSE 0 END) AS tarde,
-            COUNT(*) AS total
+        SELECT bodega, fec_fact, fec_entr, es_mt
         FROM facturas
         WHERE bodega GLOB '[0-9]*'
           AND CAST(bodega AS INTEGER) BETWEEN 50 AND 70
           {mes_filter}
-        GROUP BY bodega
-        ORDER BY CAST(bodega AS INTEGER)
     """
 
     rows = db.fetchall(conn, sql, params)
     db.close(conn)
-    return jsonify(rows)
+
+    from collections import defaultdict
+    agg = defaultdict(lambda: {'entregadas': 0, 'pendientes': 0, 'tarde': 0, 'total': 0})
+    for r in rows:
+        bk = str(r.get('bodega', ''))
+        agg[bk]['total'] += 1
+        if r.get('es_mt'):
+            continue
+        entr = r.get('fec_entr')
+        if entr:
+            agg[bk]['entregadas'] += 1
+            dh = calc_dias_habiles(_parse_date(r.get('fec_fact')), _parse_date(entr))
+            if dh is not None and dh > 8:
+                agg[bk]['tarde'] += 1
+        else:
+            agg[bk]['pendientes'] += 1
+
+    result = [{'bodega': bk, **vals}
+              for bk, vals in sorted(agg.items(), key=lambda x: int(x[0]) if x[0].isdigit() else 0)]
+    return jsonify(result)
 
 
 # ════════════════════════════════════════════════════════════════

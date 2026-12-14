@@ -666,6 +666,54 @@ function getDias(f) {
   return Math.round((d2 - d1) / 86400000);
 }
 
+const FESTIVOS_CO = new Set([
+  '2024-01-01','2024-01-08','2024-03-25','2024-03-28','2024-03-29',
+  '2024-05-01','2024-05-13','2024-06-03','2024-06-10','2024-07-01',
+  '2024-07-20','2024-08-07','2024-08-19','2024-10-14','2024-11-04',
+  '2024-11-11','2024-12-08','2024-12-25',
+  '2025-01-01','2025-01-06','2025-03-24','2025-04-17','2025-04-18',
+  '2025-05-01','2025-06-02','2025-06-23','2025-06-30','2025-07-07',
+  '2025-07-20','2025-08-07','2025-08-18','2025-10-13','2025-11-03',
+  '2025-11-17','2025-12-08','2025-12-25',
+  '2026-01-01','2026-01-05','2026-03-23','2026-04-02','2026-04-03',
+  '2026-05-01','2026-05-18','2026-06-08','2026-06-15','2026-06-29',
+  '2026-07-20','2026-08-07','2026-08-17','2026-10-12','2026-11-02',
+  '2026-11-16','2026-12-08','2026-12-25',
+]);
+function diasHabiles(d1Str, d2Str) {
+  if (!d1Str || !d2Str) return null;
+  const d1 = new Date(d1Str + 'T00:00:00');
+  const d2 = new Date(d2Str + 'T00:00:00');
+  if (isNaN(d1) || isNaN(d2) || d2 <= d1) return d2 <= d1 ? 0 : null;
+  let count = 0;
+  const cur = new Date(d1);
+  while (cur < d2) {
+    if (cur.getDay() !== 0 && !FESTIVOS_CO.has(cur.toISOString().slice(0,10))) count++;
+    cur.setDate(cur.getDate() + 1);
+  }
+  return count;
+}
+function getBonoFactura(f) {
+  const esMT = tipoEsMT(f.tipo);
+  if (esMT) return 0;
+  if (isVirtualBodega(f.bodega) && f.fec_entr) {
+    const base = (f.fec_fact || f.fec_promesa || '').slice(0, 10);
+    const entr = f.fec_entr.slice(0, 10);
+    if (base) {
+      const dh = diasHabiles(base, entr);
+      if (dh !== null) {
+        if (dh <= 0)  return 6000;
+        if (dh <= 1)  return 6000;
+        if (dh <= 2)  return 5000;
+        if (dh <= 8)  return 4000;
+        if (dh <= 10) return -2000;
+        if (dh <= 20) return -4000;
+        return -8000;
+      }
+    }
+  }
+  return calcBono(getDias(f), esMT);
+}
 function calcBono(dh, esMT) {
   if (esMT || esMT === null) return 0;
   if (dh === null || dh === undefined) return 0;
@@ -1510,7 +1558,12 @@ function renderResumen() {
     const myFacts = facturas.filter(f => f.cond_key === c.clave);
     const vFacts = myFacts.filter(f => isVirtualBodega(f.bodega) && !tipoEsMT(f.tipo));
     const vEnt   = vFacts.filter(f => f.fec_entr).length;
-    const vTarde = vFacts.filter(f => { const d = getDias(f); return f.fec_entr && d !== null && d > 5; }).length;
+    const vTarde = vFacts.filter(f => {
+      if (!f.fec_entr) return false;
+      const base = (f.fec_fact || f.fec_promesa || '').slice(0, 10);
+      const dh = diasHabiles(base, f.fec_entr.slice(0, 10));
+      return dh !== null && dh > 8;
+    }).length;
     const vATiempo = vEnt - vTarde;
     const vPend  = vFacts.filter(f => !f.fec_entr).length;
     return `
@@ -1676,7 +1729,7 @@ function renderStackChartEl(facts, el, mini = false) {
   });
 
   // Castigo real por días exactos (igual que calcBono)
-  const bonoRealCond = facts.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
+  const bonoRealCond = facts.reduce((s, f) => s + getBonoFactura(f), 0);
   const bonoRealAyud = bonoRealCond / 2;
 
   const total = Object.values(cats).reduce((a, b) => a + b, 0) || 1;
@@ -2155,8 +2208,8 @@ function getMiPanelRows() {
   rows.sort((a, b) => {
     if (srt === 'fecha_asc') return (a.fec_fact||'').localeCompare(b.fec_fact||'');
     if (srt === 'fecha_desc') return (b.fec_fact||'').localeCompare(a.fec_fact||'');
-    const ba = calcBono(getDias(a), tipoEsMT(a.tipo));
-    const bb = calcBono(getDias(b), tipoEsMT(b.tipo));
+    const ba = getBonoFactura(a);
+    const bb = getBonoFactura(b);
     return srt === 'bono_desc' ? bb - ba : ba - bb;
   });
   return rows;
@@ -2177,7 +2230,7 @@ function renderMiPanelSummary(rows) {
   const tarde   = rows.filter(f => { const d = getDias(f); return d !== null && d > 5  && !tipoEsMT(f.tipo) && f.fec_entr; }).length;
   const pend    = rows.filter(f => !f.fec_entr && !tipoEsMT(f.tipo)).length;
   const nts     = rows.filter(f => tipoEsMT(f.tipo)).length;
-  const bonoNeto = rows.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
+  const bonoNeto = rows.reduce((s, f) => s + getBonoFactura(f), 0);
   el.innerHTML = `
     <div class="summary-boxes">
       <div class="sum-box"><div class="sum-label">Total</div><div class="sum-value">${total}</div></div>
@@ -2200,7 +2253,7 @@ function renderMiPanelTable(rows) {
   tbody.innerHTML = slice.map(f => {
     const dias = getDias(f);
     const esMT = tipoEsMT(f.tipo);
-    const bono = calcBono(dias, esMT);
+    const bono = getBonoFactura(f);
     const bonoCls = bono > 0 ? 'chip-ok' : bono < 0 ? 'chip-danger' : 'chip-neutral';
     let estadoChip = '';
     if (!f.fec_entr) estadoChip = `<span class="chip chip-warn">Pendiente</span>`;
@@ -2254,7 +2307,7 @@ function renderAyudante() {
   const color = COND_COLORS[session.cond_key] || '#2563EB';
 
   // Ayudante gets 50% of bono
-  const bonoAyudante = myFacts.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0) * 0.5;
+  const bonoAyudante = myFacts.reduce((s, f) => s + getBonoFactura(f), 0) * 0.5;
 
   el.innerHTML = `
     <div class="profile-card">
@@ -2449,7 +2502,7 @@ function renderJfTable(rows) {
   tbody.innerHTML = slice.map(f => {
     const dias  = getDias(f);
     const esMT  = tipoEsMT(f.tipo);
-    const bono  = calcBono(dias, esMT);
+    const bono  = getBonoFactura(f);
     const color = COND_COLORS[f.cond_key] || '#64748B';
     const bonoCls = bono > 0 ? 'chip-ok' : bono < 0 ? 'chip-danger' : 'chip-neutral';
     const cat   = getCategoria(dias, esMT, f.fec_entr);
@@ -2489,7 +2542,7 @@ function renderJfTable(rows) {
     ];
     const summary = CATS.map(c => {
       const subset = rows.filter(f => { const d = getDias(f); const mt = tipoEsMT(f.tipo); return c.test(d, mt, f.fec_entr); });
-      const bonoSum = subset.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
+      const bonoSum = subset.reduce((s, f) => s + getBonoFactura(f), 0);
       return { ...c, count: subset.length, bono: bonoSum };
     });
 
@@ -2557,11 +2610,11 @@ function renderJfTable(rows) {
               return condKeys.map(ck => {
                 const cRows = rows.filter(f => f.cond_key === ck);
                 const cNombre = conductores.find(c => c.clave === ck)?.nombre || ck;
-                const cBono = cRows.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
+                const cBono = cRows.reduce((s, f) => s + getBonoFactura(f), 0);
                 const cColor = COND_COLORS[ck] || 'var(--accent)';
                 const catRows = CATS.map(cat => {
                   const sub = cRows.filter(f => { const d = getDias(f); const mt = tipoEsMT(f.tipo); return cat.test(d, mt, f.fec_entr); });
-                  const catBono = sub.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
+                  const catBono = sub.reduce((s, f) => s + getBonoFactura(f), 0);
                   return sub.length > 0 ? `<tr style="${rowStyle}">
                     <td style="padding:5px 14px;padding-left:40px;color:var(--fg2)">${cat.label}</td>
                     <td style="padding:5px 14px;color:var(--fg2);font-size:11px">${cat.key==='d0'?'≤0d':cat.key==='d1'?'1d':cat.key==='d2'?'2d':cat.key==='d5'?'3-5d':cat.key==='dl'?'6-10d':cat.key==='dm'?'11-20d':cat.key==='da'?'>20d':'—'}</td>
@@ -2863,7 +2916,7 @@ function exportarFacturasExcel() {
   const data = rows.map(f => {
     const dias = getDias(f);
     const esMT = tipoEsMT(f.tipo);
-    const bono = calcBono(dias, esMT);
+    const bono = getBonoFactura(f);
     const cat  = getCategoria(dias, esMT, f.fec_entr);
     return {
       'Conductor':    f.cond_key || '',
@@ -2899,10 +2952,10 @@ function exportarFacturasExcel() {
   ];
   const desglose = CATS.map(c => {
     const subset = rows.filter(f => { const d = getDias(f); return c.test(d, tipoEsMT(f.tipo), f.fec_entr); });
-    const subtotal = subset.reduce((s, f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0);
+    const subtotal = subset.reduce((s, f) => s + getBonoFactura(f), 0);
     return { 'Categoría': c.label, 'Bono unitario': c.unit, 'Facturas': subset.length, 'Subtotal bono': subtotal };
   }).filter(c => c['Facturas'] > 0);
-  desglose.push({ 'Categoría': 'TOTAL', 'Bono unitario': '', 'Facturas': rows.length, 'Subtotal bono': rows.reduce((s,f) => s + calcBono(getDias(f), tipoEsMT(f.tipo)), 0) });
+  desglose.push({ 'Categoría': 'TOTAL', 'Bono unitario': '', 'Facturas': rows.length, 'Subtotal bono': rows.reduce((s,f) => s + getBonoFactura(f), 0) });
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Facturas');
