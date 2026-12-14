@@ -193,11 +193,11 @@ def get_stats():
 
     if mes:
         if db.USING_PG:
-            mes_filter = "AND (to_char(fec_entr,'YYYY-MM') = %s OR fec_entr IS NULL)"
-            params = [mes]
+            mes_filter = "AND (to_char(fec_fact,'YYYY-MM') = %s OR to_char(fec_entr,'YYYY-MM') = %s)"
+            params = [mes, mes]
         else:
-            mes_filter = "AND (fec_entr LIKE ? OR fec_entr IS NULL)"
-            params = [mes + '%']
+            mes_filter = "AND (fec_fact LIKE ? OR fec_entr LIKE ?)"
+            params = [mes + '%', mes + '%']
     else:
         mes_filter = ""
         params = []
@@ -290,11 +290,11 @@ def get_bodegas_virtuales():
 
     if mes:
         if db.USING_PG:
-            mes_filter = "AND (to_char(fec_entr,'YYYY-MM') = %s OR fec_entr IS NULL)"
-            params = [mes]
+            mes_filter = "AND (to_char(fec_fact,'YYYY-MM') = %s OR to_char(fec_entr,'YYYY-MM') = %s)"
+            params = [mes, mes]
         else:
-            mes_filter = "AND (fec_entr LIKE ? OR fec_entr IS NULL)"
-            params = [mes + '%']
+            mes_filter = "AND (fec_fact LIKE ? OR fec_entr LIKE ?)"
+            params = [mes + '%', mes + '%']
     else:
         mes_filter = ""
         params = []
