@@ -83,33 +83,53 @@ def rango_mes(mes_str: str) -> tuple[str, str]:
 
 # ─── QUERY SQL SERVER ─────────────────────────────────────────────────────────
 QUERY = """
+WITH log_unica AS (
+    SELECT tipo, numero, placa, total_trans, peso_total,
+           fec_promesa_entrega, fec_entrega_logistica,
+           diferencia_fecha_horas, diferencia_fecha_dias,
+           ROW_NUMBER() OVER (
+               PARTITION BY tipo, numero
+               ORDER BY fec_entrega_logistica DESC
+           ) AS rn
+    FROM v_logistica_desp_realizados_app
+),
+dir_unica AS (
+    SELECT nit, codigo_direccion, nombres, ciudad, dpto,
+           ROW_NUMBER() OVER (
+               PARTITION BY nit, codigo_direccion
+               ORDER BY (SELECT NULL)
+           ) AS rn
+    FROM v_terceros_direcciones
+)
 SELECT
-    conductores_sakk.nombre                                   AS nombre,
-    v_logistica_desp_realizados_app.placa                     AS placa,
-    documentos.tipo                                           AS tipo,
-    tipo_transacciones.descripcion                            AS descripcion,
-    documentos.numero                                         AS numero,
-    documentos.nit                                            AS nit,
-    v_terceros_direcciones.nombres                            AS nombres,
-    v_terceros_direcciones.ciudad                             AS ciudad,
-    v_terceros_direcciones.dpto                               AS dpto,
-    documentos.bodega                                         AS bodega,
-    v_logistica_desp_realizados_app.total_trans               AS total_trans,
-    v_logistica_desp_realizados_app.peso_total                AS peso_total,
-    documentos.fecha_hora                                     AS fecha_hora,
-    v_logistica_desp_realizados_app.fec_promesa_entrega       AS fec_promesa_entrega,
-    v_logistica_desp_realizados_app.fec_entrega_logistica     AS fec_entrega_logistica,
-    v_logistica_desp_realizados_app.diferencia_fecha_horas    AS diferencia_fecha_horas,
-    v_logistica_desp_realizados_app.diferencia_fecha_dias     AS diferencia_fecha_dias
+    conductores_sakk.nombre                AS nombre,
+    log_unica.placa                        AS placa,
+    documentos.tipo                        AS tipo,
+    tipo_transacciones.descripcion         AS descripcion,
+    documentos.numero                      AS numero,
+    documentos.nit                         AS nit,
+    dir_unica.nombres                      AS nombres,
+    dir_unica.ciudad                       AS ciudad,
+    dir_unica.dpto                         AS dpto,
+    documentos.bodega                      AS bodega,
+    log_unica.total_trans                  AS total_trans,
+    log_unica.peso_total                   AS peso_total,
+    documentos.fecha_hora                  AS fecha_hora,
+    log_unica.fec_promesa_entrega          AS fec_promesa_entrega,
+    log_unica.fec_entrega_logistica        AS fec_entrega_logistica,
+    log_unica.diferencia_fecha_horas       AS diferencia_fecha_horas,
+    log_unica.diferencia_fecha_dias        AS diferencia_fecha_dias
 FROM documentos
-INNER JOIN v_terceros_direcciones
-       ON  documentos.nit              = v_terceros_direcciones.nit
-       AND documentos.codigo_direccion = v_terceros_direcciones.codigo_direccion
-LEFT  JOIN v_logistica_desp_realizados_app
-       ON  documentos.tipo   = v_logistica_desp_realizados_app.tipo
-       AND documentos.numero = v_logistica_desp_realizados_app.numero
+INNER JOIN dir_unica
+       ON  documentos.nit              = dir_unica.nit
+       AND documentos.codigo_direccion = dir_unica.codigo_direccion
+       AND dir_unica.rn = 1
+LEFT  JOIN log_unica
+       ON  documentos.tipo   = log_unica.tipo
+       AND documentos.numero = log_unica.numero
+       AND log_unica.rn = 1
 INNER JOIN conductores_sakk
-       ON  v_logistica_desp_realizados_app.placa = conductores_sakk.placa
+       ON  log_unica.placa = conductores_sakk.placa
 INNER JOIN tipo_transacciones
        ON  documentos.tipo = tipo_transacciones.tipo
 WHERE documentos.sw IN (1)
@@ -170,7 +190,7 @@ def sincronizar_tracket(fecha_ini: str) -> int:
         conn.commit()
         log.info("usp_sync_cumplidos_tracket completado.")
 
-        log.info("Insertando entregas Tracket → doc_cumplidos_docuware desde %s...", fecha_ini)
+        log.info("Insertando entregas Tracket -> doc_cumplidos_docuware desde %s...", fecha_ini)
         cursor.execute(SQL_SYNC_TRACKET, (desde,))
         insertados = cursor.rowcount
         conn.commit()
@@ -193,9 +213,15 @@ def leer_facturas(fecha_ini: str, fecha_fin: str) -> pd.DataFrame:
         df   = pd.DataFrame.from_records(cursor.fetchall(), columns=cols)
     finally:
         conn.close()
-    log.info("SQL Server devolvió %d filas (rango %s → %s).", len(df), fecha_ini, fecha_fin)
+    antes = len(df)
+    # Ordenar: filas con entrega primero para que drop_duplicates conserve la entregada
+    df = df.sort_values('fec_entrega_logistica', ascending=False, na_position='last')
+    df = df.drop_duplicates(subset=['tipo', 'numero'], keep='first')
+    if len(df) < antes:
+        log.info("Duplicados eliminados: %d -> %d filas.", antes, len(df))
+    log.info("SQL Server devolvio %d filas (rango %s - %s).", len(df), fecha_ini, fecha_fin)
     if df.empty:
-        raise RuntimeError("La consulta no devolvió filas para ese rango de fechas.")
+        raise RuntimeError("La consulta no devolvio filas para ese rango de fechas.")
     return df
 
 
@@ -273,7 +299,7 @@ def main():
 
     print(f"\n{'='*60}")
     print(f"  INVESAKK SAS — Sync GestionLogistica")
-    print(f"  Mes: {mes}  |  Rango: {fecha_ini} → {fecha_fin}")
+    print(f"  Mes: {mes}  |  Rango: {fecha_ini} - {fecha_fin}")
     print(f"  API: {URL_BASE}")
     print(f"{'='*60}\n")
 
@@ -281,25 +307,25 @@ def main():
     try:
         try:
             insertados = sincronizar_tracket(fecha_ini)
-            print(f"  ✓ Tracket sync: {insertados} nuevos registros en doc_cumplidos_docuware")
+            print(f"  OK Tracket sync: {insertados} nuevos registros en doc_cumplidos_docuware")
         except Exception as e_tracket:
             log.warning("Tracket sync omitido (sin permisos o error): %s", e_tracket)
-            print(f"  ⚠ Tracket sync omitido: {e_tracket}")
+            print(f"  WARN Tracket sync omitido: {e_tracket}")
 
         df      = leer_facturas(fecha_ini, fecha_fin)
         token   = obtener_token()
         tmp     = df_a_excel_tmp(df)
         result  = subir_excel(tmp, token)
 
-        log.info("Sync OK — registros: %s | conductores: %s",
+        log.info("Sync OK - registros: %s | conductores: %s",
                  result.get("registros"), result.get("conductores"))
-        print(f"\n  ✓ Sync completado")
+        print(f"\n  OK Sync completado")
         print(f"    Registros cargados : {result.get('registros', '?')}")
         print(f"    Conductores activos: {result.get('conductores', '?')}")
 
     except Exception as e:
         log.exception("ERROR en sync: %s", e)
-        print(f"\n  ✗ ERROR: {e}")
+        print(f"\n  ERROR: {e}")
         sys.exit(1)
 
     finally:
