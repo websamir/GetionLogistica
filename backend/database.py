@@ -131,6 +131,7 @@ def init_db():
             try:
                 with conn.cursor() as cur:
                     cur.execute("ALTER TABLE facturas ADD COLUMN IF NOT EXISTS bodega TEXT DEFAULT ''")
+                    cur.execute("ALTER TABLE facturas ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'activo'")
                     cur.execute("""
                         CREATE TABLE IF NOT EXISTS config (
                             clave TEXT PRIMARY KEY,
