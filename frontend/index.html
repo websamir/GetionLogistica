@@ -2451,7 +2451,7 @@ function isVirtualBodega(bodega) {
 }
 
 function getJfRows() {
-  let rows = [...facturas];
+  let rows = facturas.filter(f => f.status !== 'inactivo');
   if (jfCond === '__virtuales') {
     rows = rows.filter(f => isVirtualBodega(f.bodega));
     if (jfVirtualCond !== 'all') rows = rows.filter(f => f.cond_key === jfVirtualCond);
@@ -2928,7 +2928,7 @@ function jfGoPage(p) {
 }
 
 function exportarFacturasExcel() {
-  const rows = getJfRows().filter(f => f.status !== 'inactivo');
+  const rows = getJfRows();
   const data = rows.map(f => {
     const dias = getDias(f);
     const esMT = tipoEsMT(f.tipo);
