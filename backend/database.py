@@ -194,7 +194,8 @@ def init_db():
         fec_entr    TEXT,
         dif_dias    REAL,
         dif_horas   REAL,
-        es_mt       INTEGER DEFAULT 0
+        es_mt       INTEGER DEFAULT 0,
+        status      TEXT    DEFAULT 'activo'
     );
     CREATE TABLE IF NOT EXISTS gps (
         id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -224,6 +225,16 @@ def init_db():
         _seed_gps(conn)
     if not c.execute("SELECT 1 FROM bodegas LIMIT 1").fetchone():
         _seed_bodegas(conn)
+
+    # Migración: agregar columna status si no existe
+    try:
+        if USING_PG:
+            c.execute("ALTER TABLE facturas ADD COLUMN status TEXT DEFAULT 'activo'")
+        else:
+            c.execute("ALTER TABLE facturas ADD COLUMN status TEXT DEFAULT 'activo'")
+        conn.commit()
+    except Exception:
+        pass  # columna ya existe
 
     conn.commit()
     conn.close()
@@ -497,3 +508,33 @@ def replace_bodegas(rows_data):
             (r.get('sede',''), r.get('ped',0), r.get('nt',0)))
     commit(conn)
     close(conn)
+
+
+def get_facturas_pendientes(mes=None):
+    conn = get_db()
+    params = []
+    sql = """
+        SELECT id, cond_key, num, tipo, tip_desc, cliente, ciudad, fec_fact, fec_promesa, status
+        FROM facturas
+        WHERE fec_entr IS NULL AND es_mt = 0
+    """
+    if mes:
+        sql += f" AND fec_fact LIKE {p()}"
+        params.append(mes + '%')
+    sql += " ORDER BY fec_fact ASC"
+    rows = fetchall(conn, sql, params)
+    close(conn)
+    return rows
+
+
+def toggle_factura_status(factura_id):
+    conn = get_db()
+    row = fetchone(conn, f"SELECT status FROM facturas WHERE id = {p()}", [factura_id])
+    if not row:
+        close(conn)
+        return None
+    nuevo = 'inactivo' if (row['status'] or 'activo') == 'activo' else 'activo'
+    execute(conn, f"UPDATE facturas SET status = {p()} WHERE id = {p()}", [nuevo, factura_id])
+    commit(conn)
+    close(conn)
+    return nuevo

@@ -209,7 +209,7 @@ def get_stats():
             SUM(CASE WHEN es_mt = 0 THEN 1 ELSE 0 END) AS pedidos,
             SUM(CASE WHEN es_mt = 1 THEN 1 ELSE 0 END) AS notas_traslado,
             SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 THEN 1 ELSE 0 END) AS entregadas,
-            SUM(CASE WHEN fec_entr IS NULL AND es_mt = 0 THEN 1 ELSE 0 END) AS pendientes,
+            SUM(CASE WHEN fec_entr IS NULL AND es_mt = 0 AND (status IS NULL OR status = 'activo') THEN 1 ELSE 0 END) AS pendientes,
             SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 AND dif_dias <= 5 THEN 1 ELSE 0 END) AS a_tiempo,
             SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 AND dif_dias <= 1 THEN 1 ELSE 0 END) AS h24,
             SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 AND dif_dias <= 2 THEN 1 ELSE 0 END) AS d2,
@@ -226,7 +226,7 @@ def get_stats():
     sin_asignar_sql = """
         SELECT COUNT(*) AS total
         FROM facturas
-        WHERE cond_key = 'SIN_ASIGNAR' AND fec_entr IS NULL AND placa = ''
+        WHERE cond_key = 'SIN_ASIGNAR' AND fec_entr IS NULL AND placa = '' AND (status IS NULL OR status = 'activo')
     """
     sin_asignar_row = db.fetchall(conn, sin_asignar_sql, [])
     total_pend_sin_asignar = (sin_asignar_row[0]['total'] if sin_asignar_row else 0) or 0
@@ -277,6 +277,29 @@ def get_facturas():
     facturas = db.get_facturas(cond_key=cond_key, mes=mes)
     meses    = db.get_meses_disponibles(cond_key=cond_key if user['role'] in ('conductor','ayudante') else None)
     return jsonify(facturas=facturas, meses=meses)
+
+
+@app.route('/api/facturas/pendientes')
+@jwt_required()
+def get_facturas_pendientes():
+    err = require_roles('admin')
+    if err:
+        return err
+    mes = request.args.get('mes')
+    rows = db.get_facturas_pendientes(mes=mes)
+    return jsonify(pendientes=rows)
+
+
+@app.route('/api/facturas/<int:factura_id>/status', methods=['PATCH'])
+@jwt_required()
+def toggle_factura_status(factura_id):
+    err = require_roles('admin')
+    if err:
+        return err
+    nuevo = db.toggle_factura_status(factura_id)
+    if nuevo is None:
+        return jsonify(error='Factura no encontrada'), 404
+    return jsonify(id=factura_id, status=nuevo)
 
 
 # ════════════════════════════════════════════════════════════════

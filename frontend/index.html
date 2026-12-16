@@ -3040,6 +3040,7 @@ async function refreshGps() {
 ═══════════════════════════════════════════════════════════════ */
 function renderPendientes() {
   const el = document.getElementById('page-pendientes');
+  const isAdmin = session.role === 'admin';
   el.innerHTML = `
     <div class="section-header">
       <h2>Pedidos Pendientes</h2>
@@ -3057,8 +3058,89 @@ function renderPendientes() {
         </table>
       </div>
     </div>
+    ${isAdmin ? `
+    <div class="table-wrap" style="margin-top:20px">
+      <div class="table-header">
+        <span class="table-title">Facturas pendientes por entregar</span>
+        <input class="search-input" id="pend-search" placeholder="Buscar…" oninput="filterPendientesDetalle()" style="width:180px">
+      </div>
+      <div class="table-scroller">
+        <table>
+          <thead><tr><th>#</th><th>Tipo</th><th>Cliente</th><th>Conductor</th><th>Fec. Fact.</th><th>Promesa</th><th>Estado</th><th>Acción</th></tr></thead>
+          <tbody id="pend-tbody"><tr><td colspan="8" style="text-align:center;color:var(--fg2);padding:20px">Cargando…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    ` : ''}
   `;
   renderBodegasRows(bodegasData);
+  if (isAdmin) loadPendientesDetalle();
+}
+
+let _pendientesDetalle = [];
+
+async function loadPendientesDetalle() {
+  try {
+    const mes = mesActivo || '';
+    const res = await api('GET', `/api/facturas/pendientes${mes ? '?mes=' + mes : ''}`);
+    const r = await res.json();
+    _pendientesDetalle = r.pendientes || [];
+    renderPendientesDetalleRows(_pendientesDetalle);
+  } catch(e) {
+    const tb = document.getElementById('pend-tbody');
+    if (tb) tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--danger)">Error al cargar</td></tr>';
+  }
+}
+
+function filterPendientesDetalle() {
+  const q = (document.getElementById('pend-search')?.value || '').toLowerCase();
+  renderPendientesDetalleRows(q ? _pendientesDetalle.filter(f =>
+    (f.num||'').toLowerCase().includes(q) ||
+    (f.cliente||'').toLowerCase().includes(q) ||
+    (f.cond_key||'').toLowerCase().includes(q)
+  ) : _pendientesDetalle);
+}
+
+function renderPendientesDetalleRows(rows) {
+  const tbody = document.getElementById('pend-tbody');
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--fg2);padding:20px">Sin pendientes</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(f => {
+    const inactivo = f.status === 'inactivo';
+    const statusBadge = inactivo
+      ? `<span style="background:var(--fg3);color:#fff;padding:2px 8px;border-radius:10px;font-size:11px">Inactivo</span>`
+      : `<span style="background:var(--warning,#f59e0b);color:#fff;padding:2px 8px;border-radius:10px;font-size:11px">Pendiente</span>`;
+    const btnLabel = inactivo ? 'Activar' : 'Desactivar';
+    const btnClass = inactivo ? 'btn-success' : 'btn-secondary';
+    return `<tr style="${inactivo ? 'opacity:0.55' : ''}">
+      <td><strong>${f.num||'—'}</strong></td>
+      <td>${f.tipo||'—'}</td>
+      <td>${f.cliente||'—'}</td>
+      <td>${f.cond_key||'—'}</td>
+      <td>${(f.fec_fact||'—').slice(0,10)}</td>
+      <td>${(f.fec_promesa||'—').slice(0,10)}</td>
+      <td>${statusBadge}</td>
+      <td><button class="${btnClass}" style="font-size:12px;padding:4px 10px" onclick="togglePendienteStatus(${f.id},'${f.status||'activo'}')">${btnLabel}</button></td>
+    </tr>`;
+  }).join('');
+}
+
+async function togglePendienteStatus(id, currentStatus) {
+  try {
+    const res = await api('PATCH', `/api/facturas/${id}/status`);
+    if (!res.ok) throw new Error('Error ' + res.status);
+    const r = await res.json();
+    const f = _pendientesDetalle.find(x => x.id === id);
+    if (f) f.status = r.status;
+    renderPendientesDetalleRows(_pendientesDetalle);
+    // Refrescar stats para actualizar conteo de pendientes
+    await loadStats();
+  } catch(e) {
+    alert('Error al cambiar estado: ' + e.message);
+  }
 }
 
 function filterBodegas() {
