@@ -2547,14 +2547,14 @@ function renderJfTable(rows) {
   // Totalizador detallado (sobre todos los rows filtrados, no solo la página)
   if (tot) {
     const CATS = [
-      { key: 'd0',   label: 'Mismo día',           test: (d,mt,fe) => fe && !mt && d <= 0 },
-      { key: 'd1',   label: '1 día',               test: (d,mt,fe) => fe && !mt && d > 0  && d <= 1 },
-      { key: 'd2',   label: '2 días',              test: (d,mt,fe) => fe && !mt && d > 1  && d <= 2 },
-      { key: 'd5',   label: '3 – 5 días',          test: (d,mt,fe) => fe && !mt && d > 2  && d <= 5 },
-      { key: 'dl',   label: 'Demora leve (6–10d)', test: (d,mt,fe) => fe && !mt && d > 5  && d <= 10 },
-      { key: 'dm',   label: 'Demora media (11–20d)',test: (d,mt,fe) => fe && !mt && d > 10 && d <= 20 },
-      { key: 'da',   label: 'Demora alta (>20d)',   test: (d,mt,fe) => fe && !mt && d > 20 },
-      { key: 'pend', label: 'Pendientes',           test: (d,mt,fe) => !fe && !mt },
+      { key: 'd0',   label: 'Mismo día',           unit:  6000, test: (d,mt,fe) => fe && !mt && d <= 0 },
+      { key: 'd1',   label: '1 día',               unit:  6000, test: (d,mt,fe) => fe && !mt && d > 0  && d <= 1 },
+      { key: 'd2',   label: '2 días',              unit:  5000, test: (d,mt,fe) => fe && !mt && d > 1  && d <= 2 },
+      { key: 'd5',   label: '3 – 5 días',          unit:  4000, test: (d,mt,fe) => fe && !mt && d > 2  && d <= 5 },
+      { key: 'dl',   label: 'Demora leve (6–10d)', unit: -2000, test: (d,mt,fe) => fe && !mt && d > 5  && d <= 10 },
+      { key: 'dm',   label: 'Demora media (11–20d)',unit: -4000, test: (d,mt,fe) => fe && !mt && d > 10 && d <= 20 },
+      { key: 'da',   label: 'Demora alta (>20d)',   unit: -8000, test: (d,mt,fe) => fe && !mt && d > 20 },
+      { key: 'pend', label: 'Pendientes',           unit:     0, test: (d,mt,fe) => !fe && !mt },
     ];
     const summary = CATS.map(c => {
       const subset = rows.filter(f => { const d = getDias(f); const mt = tipoEsMT(f.tipo); return c.test(d, mt, f.fec_entr); });
@@ -2605,7 +2605,7 @@ function renderJfTable(rows) {
             <!-- Sección 1: comisiones por categoría -->
             <tr style="${rowStyle}"><td colspan="5" style="padding:6px 14px;font-size:10px;font-weight:700;text-transform:uppercase;color:var(--fg2);background:var(--surface)">1. Comisiones por entrega — Conductores</td></tr>
             ${summary.map(c => {
-              const unit = c.count > 0 ? Math.round(c.bono / c.count) : 0;
+              const unit = c.unit;
               return `<tr style="${rowStyle}">
                 <td style="padding:7px 14px;padding-left:24px;font-weight:600">${c.label}</td>
                 <td style="padding:7px 14px;color:var(--fg2);font-size:11px">${c.key==='d0'?'≤0d':c.key==='d1'?'1d':c.key==='d2'?'2d':c.key==='d5'?'3-5d':c.key==='dl'?'6-10d':c.key==='dm'?'11-20d':c.key==='da'?'>20d':c.key==='nt'?'NT':'—'}</td>
