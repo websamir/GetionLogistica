@@ -2512,7 +2512,7 @@ function renderJfTable(rows) {
     const cat = inactivo && !f.fec_entr
       ? { label: 'Inactivo', cls: 'chip-neutral', color: '#64748B' }
       : catBase;
-    const isPend = !f.fec_entr && !esMT;
+    const isPend = !f.fec_entr;
     let accionBtn = '';
     if (isAdmin && isPend) {
       accionBtn = inactivo
