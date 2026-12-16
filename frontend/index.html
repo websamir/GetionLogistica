@@ -2416,6 +2416,7 @@ function renderFacturasJefe() {
             <th>Conductor</th><th>Número</th><th>Tipo</th><th>Cliente</th><th>Ciudad</th>
             <th>F. Factura</th><th>F. Promesa</th><th>F. Entrega</th>
             <th>Días</th><th>Valor Factura</th><th>Estado</th><th>Bono</th>
+            ${session.role === 'admin' ? '<th></th>' : ''}
           </tr></thead>
           <tbody id="jf-tbody"></tbody>
         </table>
@@ -2499,14 +2500,28 @@ function renderJfTable(rows) {
   jfPage = Math.min(jfPage, pages - 1);
   const slice = rows.slice(jfPage * JFACT_SIZE, (jfPage + 1) * JFACT_SIZE);
 
+  const isAdmin = session.role === 'admin';
   tbody.innerHTML = slice.map(f => {
     const dias  = getDias(f);
     const esMT  = tipoEsMT(f.tipo);
     const bono  = getBonoFactura(f);
     const color = COND_COLORS[f.cond_key] || '#64748B';
     const bonoCls = bono > 0 ? 'chip-ok' : bono < 0 ? 'chip-danger' : 'chip-neutral';
-    const cat   = getCategoria(dias, esMT, f.fec_entr);
-    return `<tr>
+    const inactivo = f.status === 'inactivo';
+    const catBase = getCategoria(dias, esMT, f.fec_entr);
+    const cat = inactivo && !f.fec_entr
+      ? { label: 'Inactivo', cls: 'chip-neutral', color: '#64748B' }
+      : catBase;
+    const isPend = !f.fec_entr && !esMT;
+    let accionBtn = '';
+    if (isAdmin && isPend) {
+      accionBtn = inactivo
+        ? `<td><button class="btn-success" style="font-size:11px;padding:3px 8px" onclick="toggleFacturaEnTabla(${f.id},'inactivo')">Activar</button></td>`
+        : `<td><button class="btn-secondary" style="font-size:11px;padding:3px 8px" onclick="toggleFacturaEnTabla(${f.id},'activo')">Desactivar</button></td>`;
+    } else if (isAdmin) {
+      accionBtn = '<td></td>';
+    }
+    return `<tr style="${inactivo ? 'opacity:0.5' : ''}">
       <td><span style="color:${color};font-weight:700;font-size:12px">${f.cond_key || '—'}</span></td>
       <td><code style="font-size:11px">${f.num || '—'}</code></td>
       <td>${tipoChip(f.tipo)}</td>
@@ -2519,8 +2534,9 @@ function renderJfTable(rows) {
       <td style="font-size:12px">${fmtCurrency(f.valor)}</td>
       <td><span class="chip ${cat.cls}" style="font-size:10px">${cat.label}</span></td>
       <td><span class="chip ${bonoCls}">${esMT ? '—' : fmtCurrency(bono)}</span></td>
+      ${accionBtn}
     </tr>`;
-  }).join('') || '<tr><td colspan="12" style="text-align:center;color:var(--fg2);padding:24px">Sin facturas</td></tr>';
+  }).join('') || `<tr><td colspan="${isAdmin ? 13 : 12}" style="text-align:center;color:var(--fg2);padding:24px">Sin facturas</td></tr>`;
 
   if (pag) pag.innerHTML = `
     <button class="pag-btn" onclick="jfGoPage(${jfPage - 1})" ${jfPage === 0 ? 'disabled' : ''}>← Ant.</button>
@@ -3126,6 +3142,23 @@ function renderPendientesDetalleRows(rows) {
       <td><button class="${btnClass}" style="font-size:12px;padding:4px 10px" onclick="togglePendienteStatus(${f.id},'${f.status||'activo'}')">${btnLabel}</button></td>
     </tr>`;
   }).join('');
+}
+
+async function toggleFacturaEnTabla(id, currentStatus) {
+  try {
+    const res = await api('PATCH', `/api/facturas/${id}/status`);
+    if (!res.ok) throw new Error('Error ' + res.status);
+    const r = await res.json();
+    // Actualizar en el array local facturas
+    const f = facturas.find(x => x.id === id);
+    if (f) f.status = r.status;
+    // Re-renderizar solo la tabla
+    renderJfTable(getJfRows());
+    // Refrescar stats para actualizar conteo de pendientes en cards
+    await loadStats();
+  } catch(e) {
+    alert('Error al cambiar estado: ' + e.message);
+  }
 }
 
 async function togglePendienteStatus(id, currentStatus) {
