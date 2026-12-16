@@ -2928,7 +2928,7 @@ function jfGoPage(p) {
 }
 
 function exportarFacturasExcel() {
-  const rows = getJfRows();
+  const rows = getJfRows().filter(f => f.status !== 'inactivo');
   const data = rows.map(f => {
     const dias = getDias(f);
     const esMT = tipoEsMT(f.tipo);
