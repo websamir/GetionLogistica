@@ -3077,7 +3077,7 @@ function renderPendientes() {
     ${isAdmin ? `
     <div class="table-wrap" style="margin-top:20px">
       <div class="table-header">
-        <span class="table-title">Facturas pendientes por entregar</span>
+        <span class="table-title">Facturas pendientes por legalizar</span>
         <input class="search-input" id="pend-search" placeholder="Buscar…" oninput="filterPendientesDetalle()" style="width:180px">
       </div>
       <div class="table-scroller">
@@ -3087,6 +3087,20 @@ function renderPendientes() {
         </table>
       </div>
     </div>
+    <div class="table-wrap" style="margin-top:16px;border-color:var(--border)">
+      <div class="table-header" style="cursor:pointer" onclick="toggleInactivasSection()">
+        <span class="table-title" style="color:var(--fg2)">▶ Facturas legalizadas (inactivas)</span>
+        <span id="inactivas-count" style="font-size:12px;color:var(--fg2)"></span>
+      </div>
+      <div id="inactivas-section" style="display:none">
+        <div class="table-scroller">
+          <table>
+            <thead><tr><th>#</th><th>Tipo</th><th>Cliente</th><th>Conductor</th><th>Fec. Fact.</th><th>Promesa</th><th>Acción</th></tr></thead>
+            <tbody id="inac-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
     ` : ''}
   `;
   renderBodegasRows(bodegasData);
@@ -3094,6 +3108,7 @@ function renderPendientes() {
 }
 
 let _pendientesDetalle = [];
+let _pendientesInactivas = [];
 
 async function loadPendientesDetalle() {
   try {
@@ -3101,7 +3116,9 @@ async function loadPendientesDetalle() {
     const res = await api('GET', `/api/facturas/pendientes${mes ? '?mes=' + mes : ''}`);
     const r = await res.json();
     _pendientesDetalle = r.pendientes || [];
+    _pendientesInactivas = r.inactivas || [];
     renderPendientesDetalleRows(_pendientesDetalle);
+    renderPendientesInactivasRows(_pendientesInactivas);
   } catch(e) {
     const tb = document.getElementById('pend-tbody');
     if (tb) tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--danger)">Error al cargar</td></tr>';
@@ -3161,15 +3178,59 @@ async function toggleFacturaEnTabla(id, currentStatus) {
   }
 }
 
+function renderPendientesInactivasRows(rows) {
+  const tbody = document.getElementById('inac-tbody');
+  if (!tbody) return;
+  const cnt = document.getElementById('inactivas-count');
+  if (cnt) cnt.textContent = rows.length ? `${rows.length} factura(s)` : '';
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--fg2);padding:14px">Sin facturas legalizadas</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(f => `<tr>
+    <td><strong>${f.num||'—'}</strong></td>
+    <td>${f.tipo||'—'}</td>
+    <td>${f.cliente||'—'}</td>
+    <td>${f.cond_key||'—'}</td>
+    <td>${(f.fec_fact||'—').slice(0,10)}</td>
+    <td>${(f.fec_promesa||'—').slice(0,10)}</td>
+    <td><button class="btn-success" style="font-size:12px;padding:4px 10px" onclick="togglePendienteStatus(${f.id},'inactivo')">Activar</button></td>
+  </tr>`).join('');
+}
+
+function toggleInactivasSection() {
+  const sec = document.getElementById('inactivas-section');
+  const hdr = document.querySelector('#inactivas-section')?.previousElementSibling?.querySelector('.table-title');
+  if (!sec) return;
+  const visible = sec.style.display !== 'none';
+  sec.style.display = visible ? 'none' : '';
+  if (hdr) hdr.textContent = (visible ? '▶' : '▼') + ' Facturas legalizadas (inactivas)';
+}
+
 async function togglePendienteStatus(id, currentStatus) {
   try {
     const res = await api('PATCH', `/api/facturas/${id}/status`);
     if (!res.ok) throw new Error('Error ' + res.status);
     const r = await res.json();
-    const f = _pendientesDetalle.find(x => x.id === id);
-    if (f) f.status = r.status;
+    if (r.status === 'inactivo') {
+      // Mover de activas a inactivas
+      const idx = _pendientesDetalle.findIndex(x => x.id === id);
+      if (idx !== -1) {
+        const [f] = _pendientesDetalle.splice(idx, 1);
+        f.status = 'inactivo';
+        _pendientesInactivas.push(f);
+      }
+    } else {
+      // Mover de inactivas a activas
+      const idx = _pendientesInactivas.findIndex(x => x.id === id);
+      if (idx !== -1) {
+        const [f] = _pendientesInactivas.splice(idx, 1);
+        f.status = 'activo';
+        _pendientesDetalle.push(f);
+      }
+    }
     renderPendientesDetalleRows(_pendientesDetalle);
-    // Refrescar stats para actualizar conteo de pendientes
+    renderPendientesInactivasRows(_pendientesInactivas);
     await loadStats();
   } catch(e) {
     alert('Error al cambiar estado: ' + e.message);

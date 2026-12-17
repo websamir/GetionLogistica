@@ -513,19 +513,21 @@ def replace_bodegas(rows_data):
 
 def get_facturas_pendientes(mes=None):
     conn = get_db()
-    params = []
-    sql = """
+    base = """
         SELECT id, cond_key, num, tipo, tip_desc, cliente, ciudad, fec_fact, fec_promesa, status
         FROM facturas
         WHERE fec_entr IS NULL AND es_mt = 0
     """
-    if mes:
-        sql += f" AND fec_fact LIKE {p()}"
-        params.append(mes + '%')
-    sql += " ORDER BY fec_fact ASC"
-    rows = fetchall(conn, sql, params)
+    mes_clause = f" AND fec_fact LIKE {p()}" if mes else ""
+    params_mes = [mes + '%'] if mes else []
+
+    activas_sql   = base + f" AND (status IS NULL OR status = 'activo'){mes_clause} ORDER BY fec_fact ASC"
+    inactivas_sql = base + f" AND status = 'inactivo'{mes_clause} ORDER BY fec_fact ASC"
+
+    activas   = fetchall(conn, activas_sql,   params_mes)
+    inactivas = fetchall(conn, inactivas_sql, params_mes)
     close(conn)
-    return rows
+    return activas, inactivas
 
 
 def toggle_factura_status(factura_id):

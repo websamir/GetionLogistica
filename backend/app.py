@@ -286,8 +286,8 @@ def get_facturas_pendientes():
     if err:
         return err
     mes = request.args.get('mes')
-    rows = db.get_facturas_pendientes(mes=mes)
-    return jsonify(pendientes=rows)
+    activas, inactivas = db.get_facturas_pendientes(mes=mes)
+    return jsonify(pendientes=activas, inactivas=inactivas)
 
 
 @app.route('/api/facturas/<int:factura_id>/status', methods=['PATCH'])
