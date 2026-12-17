@@ -551,8 +551,9 @@ def update_fec_entr_batch(rows):
         fec_entr = r.get('fec_entr')
         if not tipo or not num or not fec_entr:
             continue
+        null_check = "fec_entr IS NULL" if USING_PG else "(fec_entr IS NULL OR fec_entr = '')"
         sql = _adapt_sql(
-            f"UPDATE facturas SET fec_entr = {p()} WHERE tipo = {p()} AND num = {p()} AND (fec_entr IS NULL OR fec_entr = '')"
+            f"UPDATE facturas SET fec_entr = {p()} WHERE tipo = {p()} AND num = {p()} AND {null_check}"
         )
         if USING_PG:
             with conn.cursor() as cur:
