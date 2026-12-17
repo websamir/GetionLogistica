@@ -209,7 +209,7 @@ def get_stats():
             SUM(CASE WHEN es_mt = 0 THEN 1 ELSE 0 END) AS pedidos,
             SUM(CASE WHEN es_mt = 1 THEN 1 ELSE 0 END) AS notas_traslado,
             SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 THEN 1 ELSE 0 END) AS entregadas,
-            SUM(CASE WHEN fec_entr IS NULL AND es_mt = 0 AND (status IS NULL OR status = 'activo') THEN 1 ELSE 0 END) AS pendientes,
+            SUM(CASE WHEN fec_entr IS NULL AND es_mt = 0 THEN 1 ELSE 0 END) AS pendientes,
             SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 AND dif_dias <= 5 THEN 1 ELSE 0 END) AS a_tiempo,
             SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 AND dif_dias <= 1 THEN 1 ELSE 0 END) AS h24,
             SUM(CASE WHEN fec_entr IS NOT NULL AND es_mt = 0 AND dif_dias <= 2 THEN 1 ELSE 0 END) AS d2,
@@ -217,7 +217,7 @@ def get_stats():
             SUM({bono_sql}) AS bono_c,
             SUM({bono_sql}) / 2.0 AS bono_a
         FROM facturas
-        WHERE 1=1 {mes_filter}
+        WHERE (status IS NULL OR status = 'activo') {mes_filter}
         GROUP BY cond_key
     """
     rows = db.fetchall(conn, sql, params)
