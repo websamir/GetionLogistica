@@ -178,6 +178,14 @@ WHERE   e.rn = 1
 """
 
 
+SQL_LEER_ENTREGAS_TRACKET = """
+    SELECT Tipo_Factura, Numero_Factura, fecha_entrega
+    FROM   dbo.doc_cumplidos_docuware
+    WHERE  fecha_entrega IS NOT NULL
+      AND  fecha_entrega >= ?
+"""
+
+
 def sincronizar_tracket(fecha_ini: str) -> int:
     from datetime import datetime as dt
     desde = dt.strptime(fecha_ini, "%Y-%m-%d")
@@ -198,6 +206,48 @@ def sincronizar_tracket(fecha_ini: str) -> int:
         conn.close()
     log.info("Tracket sync OK — %d registros insertados en doc_cumplidos_docuware.", insertados)
     return insertados
+
+
+def leer_entregas_tracket(fecha_ini: str) -> list:
+    """Lee doc_cumplidos_docuware y devuelve lista de {tipo, num, fec_entr}."""
+    from datetime import datetime as dt
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        desde = dt.strptime(fecha_ini, "%Y-%m-%d")
+        cursor.execute(SQL_LEER_ENTREGAS_TRACKET, (desde,))
+        entregas = []
+        for row in cursor.fetchall():
+            tipo     = str(row[0] or '').strip().upper()
+            num      = str(row[1] or '').strip()
+            fec_entr = row[2]
+            if not tipo or not num or not fec_entr:
+                continue
+            if hasattr(fec_entr, 'strftime'):
+                fec_entr = fec_entr.strftime('%Y-%m-%d %H:%M:%S')
+            entregas.append({'tipo': tipo, 'num': num, 'fec_entr': str(fec_entr)})
+    finally:
+        conn.close()
+    log.info("doc_cumplidos_docuware: %d entregas leídas desde %s.", len(entregas), fecha_ini)
+    return entregas
+
+
+def actualizar_entregas_api(entregas: list, token: str) -> int:
+    if not entregas:
+        return 0
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
+    r = requests.post(
+        f"{URL_BASE}/api/admin/update/entregas",
+        headers=headers,
+        json={"entregas": entregas},
+        timeout=120,
+    )
+    if r.status_code != 200:
+        raise RuntimeError(f"Error actualizando entregas ({r.status_code}): {r.text}")
+    return r.json().get('actualizadas', 0)
 
 
 def leer_facturas(fecha_ini: str, fecha_fin: str) -> pd.DataFrame:
@@ -322,6 +372,20 @@ def main():
         print(f"\n  OK Sync completado")
         print(f"    Registros cargados : {result.get('registros', '?')}")
         print(f"    Conductores activos: {result.get('conductores', '?')}")
+
+        # Sincronizar fechas de entrega desde doc_cumplidos_docuware (Tracket)
+        try:
+            entregas = leer_entregas_tracket(fecha_ini)
+            if entregas:
+                actualizadas = actualizar_entregas_api(entregas, token)
+                log.info("Entregas Tracket aplicadas: %d facturas actualizadas.", actualizadas)
+                print(f"    Entregas Tracket   : {actualizadas} facturas actualizadas con fec. entrega")
+            else:
+                log.info("Sin entregas Tracket para aplicar.")
+                print(f"    Entregas Tracket   : sin registros en doc_cumplidos_docuware")
+        except Exception as e_entr:
+            log.warning("Sync entregas Tracket omitido: %s", e_entr)
+            print(f"  WARN Entregas Tracket omitidas: {e_entr}")
 
     except Exception as e:
         log.exception("ERROR en sync: %s", e)

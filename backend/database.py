@@ -541,6 +541,31 @@ def get_facturas_pendientes(mes=None):
     return activas, inactivas
 
 
+def update_fec_entr_batch(rows):
+    """Actualiza fec_entr de facturas que ya fueron entregadas según Tracket."""
+    conn = get_db()
+    total = 0
+    for r in rows:
+        tipo     = str(r.get('tipo') or '').strip().upper()
+        num      = str(r.get('num') or '').strip()
+        fec_entr = r.get('fec_entr')
+        if not tipo or not num or not fec_entr:
+            continue
+        sql = _adapt_sql(
+            f"UPDATE facturas SET fec_entr = {p()} WHERE tipo = {p()} AND num = {p()} AND (fec_entr IS NULL OR fec_entr = '')"
+        )
+        if USING_PG:
+            with conn.cursor() as cur:
+                cur.execute(sql, [fec_entr, tipo, num])
+                total += cur.rowcount
+        else:
+            c = conn.execute(sql, [fec_entr, tipo, num])
+            total += c.rowcount
+    commit(conn)
+    close(conn)
+    return total
+
+
 def toggle_factura_status(factura_id):
     conn = get_db()
     row = fetchone(conn, f"SELECT status FROM facturas WHERE id = {p()}", [factura_id])

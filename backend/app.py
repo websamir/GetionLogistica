@@ -496,6 +496,23 @@ def upload(tipo):
 
 
 # ════════════════════════════════════════════════════════════════
+# ADMIN — ACTUALIZAR ENTREGAS DESDE TRACKET
+# ════════════════════════════════════════════════════════════════
+@app.route('/api/admin/update/entregas', methods=['POST'])
+@jwt_required()
+def update_entregas():
+    err = require_roles('admin')
+    if err:
+        return err
+    data = request.get_json() or {}
+    rows = data.get('entregas', [])
+    if not rows:
+        return jsonify(ok=True, actualizadas=0)
+    actualizadas = db.update_fec_entr_batch(rows)
+    return jsonify(ok=True, actualizadas=actualizadas)
+
+
+# ════════════════════════════════════════════════════════════════
 # ADMIN — PREVIEW (primeras 10 filas sin guardar)
 # ════════════════════════════════════════════════════════════════
 @app.route('/api/admin/preview/<tipo>', methods=['POST'])
