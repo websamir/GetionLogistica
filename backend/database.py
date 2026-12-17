@@ -543,25 +543,27 @@ def get_facturas_pendientes(mes=None):
 
 def update_fec_entr_batch(rows):
     """Actualiza fec_entr de facturas que ya fueron entregadas según Tracket."""
-    conn = get_db()
-    total = 0
+    params = []
     for r in rows:
         tipo     = str(r.get('tipo') or '').strip().upper()
         num      = str(r.get('num') or '').strip()
         fec_entr = r.get('fec_entr')
-        if not tipo or not num or not fec_entr:
-            continue
-        null_check = "fec_entr IS NULL" if USING_PG else "(fec_entr IS NULL OR fec_entr = '')"
-        sql = _adapt_sql(
-            f"UPDATE facturas SET fec_entr = {p()} WHERE tipo = {p()} AND num = {p()} AND {null_check}"
-        )
-        if USING_PG:
-            with conn.cursor() as cur:
-                cur.execute(sql, [fec_entr, tipo, num])
-                total += cur.rowcount
-        else:
-            c = conn.execute(sql, [fec_entr, tipo, num])
-            total += c.rowcount
+        if tipo and num and fec_entr:
+            params.append((fec_entr, tipo, num))
+    if not params:
+        return 0
+    conn = get_db()
+    null_check = "fec_entr IS NULL" if USING_PG else "(fec_entr IS NULL OR fec_entr = '')"
+    sql = _adapt_sql(
+        f"UPDATE facturas SET fec_entr = {p()} WHERE tipo = {p()} AND num = {p()} AND {null_check}"
+    )
+    if USING_PG:
+        with conn.cursor() as cur:
+            psycopg2.extras.execute_batch(cur, sql, params, page_size=200)
+            total = cur.rowcount if cur.rowcount >= 0 else len(params)
+    else:
+        c = conn.executemany(sql, params)
+        total = c.rowcount if c.rowcount >= 0 else len(params)
     commit(conn)
     close(conn)
     return total
