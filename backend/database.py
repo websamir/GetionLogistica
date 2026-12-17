@@ -484,6 +484,17 @@ def replace_facturas(cond_keys, rows_data):
            fec_fact,fec_promesa,fec_entr,dif_dias,dif_horas,es_mt)
         VALUES ({ph(17)})
     """, param_list)
+    # Limpiar SIN_ASIGNAR huérfanos: facturas que ahora tienen conductor asignado
+    execute(conn, """
+        DELETE FROM facturas
+        WHERE cond_key = 'SIN_ASIGNAR'
+          AND EXISTS (
+              SELECT 1 FROM facturas f2
+              WHERE f2.tipo = facturas.tipo
+                AND f2.num  = facturas.num
+                AND f2.cond_key <> 'SIN_ASIGNAR'
+          )
+    """, [])
     commit(conn)
     close(conn)
     from datetime import datetime
