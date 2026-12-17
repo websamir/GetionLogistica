@@ -2416,7 +2416,7 @@ function renderFacturasJefe() {
             <th>Conductor</th><th>Número</th><th>Tipo</th><th>Cliente</th><th>Ciudad</th>
             <th>F. Factura</th><th>F. Promesa</th><th>F. Entrega</th>
             <th>Días</th><th>Valor Factura</th><th>Estado</th><th>Bono</th>
-            ${session.role === 'admin' ? '<th></th>' : ''}
+            ${['admin','jefe'].includes(session.role) ? '<th></th>' : ''}
           </tr></thead>
           <tbody id="jf-tbody"></tbody>
         </table>
@@ -2500,7 +2500,7 @@ function renderJfTable(rows) {
   jfPage = Math.min(jfPage, pages - 1);
   const slice = rows.slice(jfPage * JFACT_SIZE, (jfPage + 1) * JFACT_SIZE);
 
-  const isAdmin = session.role === 'admin';
+  const isAdmin = ['admin','jefe'].includes(session.role);
   tbody.innerHTML = slice.map(f => {
     const dias  = getDias(f);
     const esMT  = tipoEsMT(f.tipo);
@@ -3056,7 +3056,7 @@ async function refreshGps() {
 ═══════════════════════════════════════════════════════════════ */
 function renderPendientes() {
   const el = document.getElementById('page-pendientes');
-  const isAdmin = session.role === 'admin';
+  const isAdmin = ['admin','jefe'].includes(session.role);
   el.innerHTML = `
     <div class="section-header">
       <h2>Pedidos Pendientes</h2>

@@ -282,7 +282,7 @@ def get_facturas():
 @app.route('/api/facturas/pendientes')
 @jwt_required()
 def get_facturas_pendientes():
-    err = require_roles('admin')
+    err = require_roles('admin', 'jefe')
     if err:
         return err
     mes = request.args.get('mes')
@@ -293,7 +293,7 @@ def get_facturas_pendientes():
 @app.route('/api/facturas/<int:factura_id>/status', methods=['PATCH'])
 @jwt_required()
 def toggle_factura_status(factura_id):
-    err = require_roles('admin')
+    err = require_roles('admin', 'jefe')
     if err:
         return err
     nuevo = db.toggle_factura_status(factura_id)
