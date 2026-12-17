@@ -508,8 +508,23 @@ def update_entregas():
     rows = data.get('entregas', [])
     if not rows:
         return jsonify(ok=True, actualizadas=0)
+    muestra = rows[:3]
     actualizadas = db.update_fec_entr_batch(rows)
-    return jsonify(ok=True, actualizadas=actualizadas)
+    return jsonify(ok=True, actualizadas=actualizadas, muestra_entrada=muestra)
+
+
+@app.route('/api/admin/debug/sin_asignar', methods=['GET'])
+@jwt_required()
+def debug_sin_asignar():
+    err = require_roles('admin')
+    if err:
+        return err
+    conn = db.get_db()
+    rows = db.fetchall(conn,
+        "SELECT tipo, num, fec_fact, cliente, fec_entr FROM facturas WHERE cond_key = 'SIN_ASIGNAR' LIMIT 15",
+        [])
+    db.close(conn)
+    return jsonify(rows)
 
 
 # ════════════════════════════════════════════════════════════════

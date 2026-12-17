@@ -229,6 +229,8 @@ def leer_entregas_tracket(fecha_ini: str) -> list:
     finally:
         conn.close()
     log.info("doc_cumplidos_docuware: %d entregas leídas desde %s.", len(entregas), fecha_ini)
+    if entregas:
+        log.info("Muestra entregas Tracket (primeras 3): %s", entregas[:3])
     return entregas
 
 
@@ -247,7 +249,10 @@ def actualizar_entregas_api(entregas: list, token: str) -> int:
     )
     if r.status_code != 200:
         raise RuntimeError(f"Error actualizando entregas ({r.status_code}): {r.text}")
-    return r.json().get('actualizadas', 0)
+    rjson = r.json()
+    log.info("Respuesta entregas API: actualizadas=%s, muestra=%s",
+             rjson.get('actualizadas'), rjson.get('muestra_entrada'))
+    return rjson.get('actualizadas', 0)
 
 
 def leer_facturas(fecha_ini: str, fecha_fin: str) -> pd.DataFrame:
