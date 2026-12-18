@@ -2352,9 +2352,11 @@ let jfSearch = '';
 
 function renderFacturasJefe() {
   const el = document.getElementById('page-facturas-jefe');
-  const total = facturas.length;
-  const aTiempo = facturas.filter(f => { const d = getDias(f); return d !== null && d <= 5 && !tipoEsMT(f.tipo) && f.fec_entr; }).length;
-  const pend = facturas.filter(f => !f.fec_entr).length;
+  const rows = facturas.filter(f => f.status !== 'inactivo');
+  const total = rows.filter(f => !tipoEsMT(f.tipo)).length;
+  const aTiempo = rows.filter(f => { const d = getDias(f); return d !== null && d <= 5 && !tipoEsMT(f.tipo) && f.fec_entr; }).length;
+  const tarde   = rows.filter(f => { const d = getDias(f); return d !== null && d > 5  && !tipoEsMT(f.tipo) && f.fec_entr; }).length;
+  const pend = rows.filter(f => !f.fec_entr && !tipoEsMT(f.tipo)).length;
   // Usar stats del backend igual que Resumen General
   const metaPct = Math.round(BONO_JEFE_META * 100);
   const condActivos = conductores.filter(c => c.clave !== 'SIN_ASIGNAR');
@@ -2375,13 +2377,14 @@ function renderFacturasJefe() {
       <p>Todas las facturas del equipo · ${mesActivo}</p>
     </div>
     <div class="kpi-grid" style="margin-bottom:8px">
-      <div class="kpi"><div class="kpi-label">Total</div><div class="kpi-value">${total}</div></div>
-      <div class="kpi ok"><div class="kpi-label">A Tiempo</div><div class="kpi-value">${aTiempo}</div></div>
+      <div class="kpi accent"><div class="kpi-label">Total pedidos</div><div class="kpi-value">${total}</div></div>
+      <div class="kpi ok"><div class="kpi-label">A tiempo (≤5d)</div><div class="kpi-value">${aTiempo}</div></div>
+      <div class="kpi danger"><div class="kpi-label">Tarde (&gt;5d)</div><div class="kpi-value">${tarde}</div></div>
       <div class="kpi warn"><div class="kpi-label">Pendientes</div><div class="kpi-value">${pend}</div></div>
       <div class="kpi ${bonoNeto >= 0 ? 'ok' : 'danger'}"><div class="kpi-label">Bono conductores</div><div class="kpi-value" style="font-size:18px">${fmtCurrency(bonoNeto)}</div></div>
       <div class="kpi ${bonoAux >= 0 ? 'ok' : 'danger'}"><div class="kpi-label">Bono auxiliares</div><div class="kpi-value" style="font-size:18px">${fmtCurrency(bonoAux)}</div></div>
-      <div class="kpi ${(extraCond+extraAyud) > 0 ? 'ok' : ''}"><div class="kpi-label">Extra-bonos</div><div class="kpi-value" style="font-size:18px">${fmtCurrency(extraCond+extraAyud)}</div></div>
-      <div class="kpi ${jefActiv ? 'ok' : ''}"><div class="kpi-label">Bono jefatura</div><div class="kpi-value" style="font-size:18px">${fmtCurrency(bonoJef)}</div></div>
+      <div class="kpi ${(extraCond+extraAyud) > 0 ? 'ok' : 'accent'}"><div class="kpi-label">Extra-bonos</div><div class="kpi-value" style="font-size:18px">${fmtCurrency(extraCond+extraAyud)}</div></div>
+      <div class="kpi ${jefActiv ? 'ok' : 'accent'}"><div class="kpi-label">Bono jefatura</div><div class="kpi-value" style="font-size:18px">${fmtCurrency(bonoJef)}</div></div>
       <div class="kpi accent"><div class="kpi-label">Gran Total Bonif.</div><div class="kpi-value" style="font-size:18px">${fmtCurrency(granTotal)}</div></div>
     </div>
 
