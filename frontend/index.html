@@ -2352,19 +2352,18 @@ let jfSearch = '';
 
 function renderFacturasJefe() {
   const el = document.getElementById('page-facturas-jefe');
-  const rows = facturas.filter(f => f.status !== 'inactivo');
-  const total = rows.filter(f => !tipoEsMT(f.tipo)).length;
-  const aTiempo = rows.filter(f => { const d = getDias(f); return d !== null && d <= 5 && !tipoEsMT(f.tipo) && f.fec_entr; }).length;
-  const tarde   = rows.filter(f => { const d = getDias(f); return d !== null && d > 5  && !tipoEsMT(f.tipo) && f.fec_entr; }).length;
-  const pend = rows.filter(f => !f.fec_entr && !tipoEsMT(f.tipo)).length;
-  // Usar stats del backend igual que Resumen General
+  // Mismos valores que Resumen General (desde stats del backend)
   const metaPct = Math.round(BONO_JEFE_META * 100);
   const condActivos = conductores.filter(c => c.clave !== 'SIN_ASIGNAR');
+  const totalEnt     = condActivos.reduce((s,c) => s + (stats[c.clave]?.entregadas||0), 0);
+  const totalATiempo = condActivos.reduce((s,c) => s + (stats[c.clave]?.a_tiempo||0), 0);
+  const totalTarde   = Math.max(0, totalEnt - totalATiempo);
+  const totalPend    = condActivos.reduce((s,c) => s + (stats[c.clave]?.pendientes||0), 0)
+                     + (stats['_sin_asignar']?.pendientes || 0);
   const bonoNeto = condActivos.reduce((s,c) => s + Number(stats[c.clave]?.bono_c || 0), 0);
   const bonoAux  = condActivos.reduce((s,c) => s + Number(stats[c.clave]?.bono_a || 0), 0);
   const extraCond = condActivos.reduce((s,c) => s + ((stats[c.clave]?.pct_tiempo??0) >= metaPct ? BONO_EXTRA_COND : 0), 0);
   const extraAyud = condActivos.reduce((s,c) => s + ((stats[c.clave]?.pct_tiempo??0) >= metaPct ? BONO_EXTRA_AYUD : 0), 0);
-  const totalEnt  = condActivos.reduce((s,c) => s + (stats[c.clave]?.entregadas||0), 0);
   const { activado: jefActiv } = calcBonoJefatura(totalEnt);
   const bonoJef   = jefActiv ? BONO_JEFE + BONO_AUX1 + BONO_AUX2 : 0;
   const granTotal = bonoNeto + bonoAux + extraCond + extraAyud + bonoJef;
@@ -2377,10 +2376,10 @@ function renderFacturasJefe() {
       <p>Todas las facturas del equipo · ${mesActivo}</p>
     </div>
     <div class="kpi-grid" style="margin-bottom:8px">
-      <div class="kpi accent"><div class="kpi-label">Total pedidos</div><div class="kpi-value">${total}</div></div>
-      <div class="kpi ok"><div class="kpi-label">A tiempo (≤5d)</div><div class="kpi-value">${aTiempo}</div></div>
-      <div class="kpi danger"><div class="kpi-label">Tarde (&gt;5d)</div><div class="kpi-value">${tarde}</div></div>
-      <div class="kpi warn"><div class="kpi-label">Pendientes</div><div class="kpi-value">${pend}</div></div>
+      <div class="kpi accent"><div class="kpi-label">Pedidos entregados</div><div class="kpi-value">${fmtNum(totalEnt)}</div></div>
+      <div class="kpi ok"><div class="kpi-label">A tiempo (≤5d)</div><div class="kpi-value">${fmtNum(totalATiempo)}</div></div>
+      <div class="kpi danger"><div class="kpi-label">Tarde (&gt;5d)</div><div class="kpi-value">${fmtNum(totalTarde)}</div></div>
+      <div class="kpi warn"><div class="kpi-label">Pendientes</div><div class="kpi-value">${fmtNum(totalPend)}</div></div>
       <div class="kpi ${bonoNeto >= 0 ? 'ok' : 'danger'}"><div class="kpi-label">Bono conductores</div><div class="kpi-value" style="font-size:18px">${fmtCurrency(bonoNeto)}</div></div>
       <div class="kpi ${bonoAux >= 0 ? 'ok' : 'danger'}"><div class="kpi-label">Bono auxiliares</div><div class="kpi-value" style="font-size:18px">${fmtCurrency(bonoAux)}</div></div>
       <div class="kpi ${(extraCond+extraAyud) > 0 ? 'ok' : 'accent'}"><div class="kpi-label">Extra-bonos</div><div class="kpi-value" style="font-size:18px">${fmtCurrency(extraCond+extraAyud)}</div></div>
