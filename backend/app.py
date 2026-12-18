@@ -527,6 +527,25 @@ def debug_sin_asignar():
     return jsonify(rows)
 
 
+@app.route('/api/admin/cleanup/nt_sin_asignar', methods=['POST'])
+@jwt_required()
+def cleanup_nt_sin_asignar():
+    """Inactiva NTs SIN_ASIGNAR que ya tienen fecha de entrega (entregadas sin conductor)."""
+    err = require_roles('admin')
+    if err:
+        return err
+    conn = db.get_db()
+    db.execute(conn, db._adapt_sql(
+        "UPDATE facturas SET status = 'inactivo' "
+        "WHERE cond_key = 'SIN_ASIGNAR' AND es_mt = 1 AND fec_entr IS NOT NULL "
+        "  AND (status IS NULL OR status = 'activo')"
+    ), [])
+    affected = conn.cursor().rowcount if hasattr(conn, 'cursor') else -1
+    db.commit(conn)
+    db.close(conn)
+    return jsonify(ok=True, mensaje='NTs SIN_ASIGNAR entregadas marcadas como inactivas')
+
+
 # ════════════════════════════════════════════════════════════════
 # ADMIN — PREVIEW (primeras 10 filas sin guardar)
 # ════════════════════════════════════════════════════════════════

@@ -517,6 +517,12 @@ def replace_facturas(cond_keys, rows_data):
                 AND f2.cond_key <> 'SIN_ASIGNAR'
           )
     """, [])
+    # NTs SIN_ASIGNAR ya entregadas no tienen conductor ni generan bono → inactivar
+    execute(conn, _adapt_sql(
+        "UPDATE facturas SET status = 'inactivo' "
+        "WHERE cond_key = 'SIN_ASIGNAR' AND es_mt = 1 AND fec_entr IS NOT NULL "
+        "  AND (status IS NULL OR status = 'activo')"
+    ), [])
     commit(conn)
     close(conn)
     from datetime import datetime
@@ -586,6 +592,12 @@ def update_fec_entr_batch(rows):
     else:
         c = conn.executemany(sql, params)
         total = c.rowcount if c.rowcount >= 0 else len(params)
+    # NTs SIN_ASIGNAR ya entregadas no tienen conductor ni generan bono → inactivar
+    execute(conn, _adapt_sql(
+        "UPDATE facturas SET status = 'inactivo' "
+        "WHERE cond_key = 'SIN_ASIGNAR' AND es_mt = 1 AND fec_entr IS NOT NULL "
+        "  AND (status IS NULL OR status = 'activo')"
+    ), [])
     commit(conn)
     close(conn)
     return total
