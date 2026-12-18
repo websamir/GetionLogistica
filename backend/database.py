@@ -354,19 +354,41 @@ def update_conductor_nombre(clave, nombre):
 
 def get_facturas(cond_key=None, mes=None):
     conn = get_db()
-    sql  = "SELECT * FROM facturas WHERE 1=1"
-    params = []
-    if cond_key:
-        sql += f" AND cond_key={p()}"
-        params.append(cond_key)
-    if mes:
+    # Si hay filtro de mes y NO se está pidiendo un conductor específico (o se pide SIN_ASIGNAR),
+    # incluir también todas las SIN_ASIGNAR pendientes de cualquier mes.
+    if mes and not cond_key:
         if USING_PG:
-            sql += " AND (to_char(fec_fact,'YYYY-MM') = %s OR to_char(fec_entr,'YYYY-MM') = %s)"
-            params.extend([mes, mes])
+            sql = """
+                SELECT * FROM facturas
+                WHERE (to_char(fec_fact,'YYYY-MM') = %s OR to_char(fec_entr,'YYYY-MM') = %s)
+                   OR (cond_key = 'SIN_ASIGNAR' AND fec_entr IS NULL AND es_mt = 0
+                       AND (status IS NULL OR status = 'activo'))
+                ORDER BY fec_entr DESC NULLS LAST
+            """
+            params = [mes, mes]
         else:
-            sql += " AND (fec_fact LIKE ? OR fec_entr LIKE ?)"
-            params.extend([mes + '%', mes + '%'])
-    sql += " ORDER BY fec_entr DESC NULLS LAST"
+            sql = """
+                SELECT * FROM facturas
+                WHERE (fec_fact LIKE ? OR fec_entr LIKE ?)
+                   OR (cond_key = 'SIN_ASIGNAR' AND fec_entr IS NULL AND es_mt = 0
+                       AND (status IS NULL OR status = 'activo'))
+                ORDER BY fec_entr DESC NULLS LAST
+            """
+            params = [mes + '%', mes + '%']
+    else:
+        sql  = "SELECT * FROM facturas WHERE 1=1"
+        params = []
+        if cond_key:
+            sql += f" AND cond_key={p()}"
+            params.append(cond_key)
+        if mes:
+            if USING_PG:
+                sql += " AND (to_char(fec_fact,'YYYY-MM') = %s OR to_char(fec_entr,'YYYY-MM') = %s)"
+                params.extend([mes, mes])
+            else:
+                sql += " AND (fec_fact LIKE ? OR fec_entr LIKE ?)"
+                params.extend([mes + '%', mes + '%'])
+        sql += " ORDER BY fec_entr DESC NULLS LAST"
     rows = fetchall(conn, sql, params)
     close(conn)
     return rows
