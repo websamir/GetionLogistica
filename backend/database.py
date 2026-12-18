@@ -552,19 +552,53 @@ def replace_bodegas(rows_data):
 
 def get_facturas_pendientes(mes=None):
     conn = get_db()
-    base = """
-        SELECT id, cond_key, num, tipo, tip_desc, cliente, ciudad, fec_fact, fec_promesa, status
-        FROM facturas
-        WHERE fec_entr IS NULL AND es_mt = 0
-    """
-    mes_clause = f" AND fec_fact LIKE {p()}" if mes else ""
-    params_mes = [mes + '%'] if mes else []
-
-    activas_sql   = base + f" AND (status IS NULL OR status = 'activo'){mes_clause} ORDER BY fec_fact ASC"
-    inactivas_sql = base + f" AND status = 'inactivo'{mes_clause} ORDER BY fec_fact ASC"
-
-    activas   = fetchall(conn, activas_sql,   params_mes)
-    inactivas = fetchall(conn, inactivas_sql, params_mes)
+    # SIN_ASIGNAR se incluyen de TODOS los meses (sin filtro de mes)
+    # El resto se filtra por mes si se indica
+    if mes:
+        if USING_PG:
+            activas_sql = """
+                SELECT id, cond_key, num, tipo, tip_desc, cliente, ciudad, fec_fact, fec_promesa, status
+                FROM facturas
+                WHERE fec_entr IS NULL AND es_mt = 0
+                  AND (status IS NULL OR status = 'activo')
+                  AND (to_char(fec_fact,'YYYY-MM') = %s OR cond_key = 'SIN_ASIGNAR')
+                ORDER BY cond_key = 'SIN_ASIGNAR', fec_fact ASC
+            """
+            inactivas_sql = """
+                SELECT id, cond_key, num, tipo, tip_desc, cliente, ciudad, fec_fact, fec_promesa, status
+                FROM facturas
+                WHERE fec_entr IS NULL AND es_mt = 0
+                  AND status = 'inactivo'
+                  AND to_char(fec_fact,'YYYY-MM') = %s
+                ORDER BY fec_fact ASC
+            """
+        else:
+            activas_sql = """
+                SELECT id, cond_key, num, tipo, tip_desc, cliente, ciudad, fec_fact, fec_promesa, status
+                FROM facturas
+                WHERE fec_entr IS NULL AND es_mt = 0
+                  AND (status IS NULL OR status = 'activo')
+                  AND (fec_fact LIKE ? OR cond_key = 'SIN_ASIGNAR')
+                ORDER BY CASE WHEN cond_key = 'SIN_ASIGNAR' THEN 1 ELSE 0 END, fec_fact ASC
+            """
+            inactivas_sql = """
+                SELECT id, cond_key, num, tipo, tip_desc, cliente, ciudad, fec_fact, fec_promesa, status
+                FROM facturas
+                WHERE fec_entr IS NULL AND es_mt = 0
+                  AND status = 'inactivo'
+                  AND fec_fact LIKE ?
+                ORDER BY fec_fact ASC
+            """
+        params_mes = [mes] if USING_PG else [mes + '%']
+        activas   = fetchall(conn, activas_sql,   params_mes)
+        inactivas = fetchall(conn, inactivas_sql, params_mes)
+    else:
+        base = """
+            SELECT id, cond_key, num, tipo, tip_desc, cliente, ciudad, fec_fact, fec_promesa, status
+            FROM facturas WHERE fec_entr IS NULL AND es_mt = 0
+        """
+        activas   = fetchall(conn, base + " AND (status IS NULL OR status = 'activo') ORDER BY fec_fact ASC", [])
+        inactivas = fetchall(conn, base + " AND status = 'inactivo' ORDER BY fec_fact ASC", [])
     close(conn)
     return activas, inactivas
 
