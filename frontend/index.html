@@ -2514,7 +2514,7 @@ function renderJfTable(rows) {
       : catBase;
     const isPend = !f.fec_entr;
     let accionBtn = '';
-    if (isAdmin && isPend) {
+    if (isAdmin && (isPend || esMT)) {   // pendientes y NT (no cuentan para bono) se pueden desactivar
       accionBtn = inactivo
         ? `<td><button class="btn-success" style="font-size:11px;padding:3px 8px" onclick="toggleFacturaEnTabla(${f.id},'inactivo')">Activar</button></td>`
         : `<td><button class="btn-secondary" style="font-size:11px;padding:3px 8px" onclick="toggleFacturaEnTabla(${f.id},'activo')">Desactivar</button></td>`;
