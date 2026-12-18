@@ -3080,7 +3080,10 @@ function renderPendientes() {
     <div class="table-wrap" style="margin-top:20px">
       <div class="table-header">
         <span class="table-title">Facturas pendientes por legalizar</span>
-        <input class="search-input" id="pend-search" placeholder="Buscar…" oninput="filterPendientesDetalle()" style="width:180px">
+        <div style="display:flex;gap:8px;align-items:center">
+          <input class="search-input" id="pend-search" placeholder="Buscar…" oninput="filterPendientesDetalle()" style="width:180px">
+          <button class="btn-primary" style="font-size:12px;padding:5px 12px;white-space:nowrap" onclick="exportPendientesConductor()">⬇ Excel conductores</button>
+        </div>
       </div>
       <div class="table-scroller">
         <table>
@@ -3134,6 +3137,34 @@ function filterPendientesDetalle() {
     (f.cliente||'').toLowerCase().includes(q) ||
     (f.cond_key||'').toLowerCase().includes(q)
   ) : _pendientesDetalle);
+}
+
+function exportPendientesConductor() {
+  const data = _pendientesDetalle.filter(f =>
+    f.cond_key && f.cond_key !== 'SIN_ASIGNAR' && f.status !== 'inactivo'
+  );
+  if (!data.length) { alert('No hay facturas pendientes asignadas a conductores.'); return; }
+
+  // Agrupar por conductor para ordenar
+  data.sort((a, b) => (a.cond_key||'').localeCompare(b.cond_key||'') || (a.fec_fact||'').localeCompare(b.fec_fact||''));
+
+  const rows = data.map(f => ({
+    'Conductor':     f.cond_key || '—',
+    'Número':        f.num || '—',
+    'Tipo':          f.tipo || '—',
+    'Cliente':       f.cliente || '—',
+    'Ciudad':        f.ciudad || '—',
+    'Fec. Factura':  (f.fec_fact  || '—').slice(0,10),
+    'Fec. Promesa':  (f.fec_promesa || '—').slice(0,10),
+    'Días pendiente': f.fec_fact ? Math.floor((Date.now() - new Date(f.fec_fact)) / 86400000) : '—',
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  // Anchos de columna
+  ws['!cols'] = [14,16,8,32,16,14,14,14].map(w => ({wch:w}));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Pendientes por conductor');
+  XLSX.writeFile(wb, `Pendientes_Conductores_${mesActivo || 'todos'}.xlsx`);
 }
 
 function renderPendientesDetalleRows(rows) {
