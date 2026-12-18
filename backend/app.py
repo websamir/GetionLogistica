@@ -222,32 +222,13 @@ def get_stats():
     """
     rows = db.fetchall(conn, sql, params)
 
-    # Pendientes SIN_ASIGNAR: mismo filtro de mes que el resto de conductores
-    if mes:
-        if db.USING_PG:
-            sin_asignar_sql = """
-                SELECT COUNT(*) AS total FROM facturas
-                WHERE cond_key = 'SIN_ASIGNAR' AND fec_entr IS NULL AND es_mt = 0
-                  AND (status IS NULL OR status = 'activo')
-                  AND to_char(fec_fact,'YYYY-MM') = %s
-            """
-            sin_asignar_params = [mes]
-        else:
-            sin_asignar_sql = """
-                SELECT COUNT(*) AS total FROM facturas
-                WHERE cond_key = 'SIN_ASIGNAR' AND fec_entr IS NULL AND es_mt = 0
-                  AND (status IS NULL OR status = 'activo')
-                  AND fec_fact LIKE ?
-            """
-            sin_asignar_params = [mes + '%']
-    else:
-        sin_asignar_sql = """
-            SELECT COUNT(*) AS total FROM facturas
-            WHERE cond_key = 'SIN_ASIGNAR' AND fec_entr IS NULL AND es_mt = 0
-              AND (status IS NULL OR status = 'activo')
-        """
-        sin_asignar_params = []
-    sin_asignar_row = db.fetchall(conn, sin_asignar_sql, sin_asignar_params)
+    # Pendientes SIN_ASIGNAR: sin filtro de mes (requieren atención de cualquier periodo)
+    sin_asignar_sql = """
+        SELECT COUNT(*) AS total FROM facturas
+        WHERE cond_key = 'SIN_ASIGNAR' AND fec_entr IS NULL AND es_mt = 0
+          AND (status IS NULL OR status = 'activo')
+    """
+    sin_asignar_row = db.fetchall(conn, sin_asignar_sql, [])
     total_pend_sin_asignar = (sin_asignar_row[0]['total'] if sin_asignar_row else 0) or 0
 
     db.close(conn)
